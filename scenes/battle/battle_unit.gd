@@ -414,7 +414,7 @@ var round_speed := 0.0
 ## 本次出手速度 = stats.speed + randf_range(-4.0, 4.0)（乱敏 ±4）。副作用：**推进随机数序列**。
 ## speed 默认 300（与像素/秒复用同字段），这里只当大小比较用；不做扰动则同速单位顺序永远固定。
 func turn_speed() -> float:
-	return float(stats.speed) + randf_range(-4.0, 4.0)
+	return float(stats.speed) + status_value("speed") + randf_range(-4.0, 4.0)
 
 
 ## 每回合开始 roll 一次并缓存，返回 roll 出的值（方便调试打印）。副作用：写 round_speed、推进随机数。
@@ -452,6 +452,8 @@ func take_damage(amount: float, magic := false, source_name := "",
 	if not alive:
 		return 0.0
 	var guard := float(stats.spell_defense) if magic else float(stats.defense)
+	# 状态里的防御加成/减益（可为负）；至少 0，避免负防御把伤害抬得离谱。
+	guard = maxf(0.0, guard + status_value("defense"))
 	# ① 攻防差
 	var final := amount - guard
 	# ② 浮动

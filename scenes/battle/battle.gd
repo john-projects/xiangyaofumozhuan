@@ -1026,9 +1026,17 @@ func _apply_skill_hit(caster: BattleUnit, skill: SkillData, target: BattleUnit, 
 		var is_crit := caster.skill_crit(skill)
 		if is_crit:
 			damage = ceilf(damage * caster.crit_multiplier())
+		# 斩杀：目标残血时按比例加伤（断岳式 / 剑二十三）。
+		if skill.execute_threshold > 0.0 and target.max_hp > 0.0 \
+				and target.hp / target.max_hp <= skill.execute_threshold:
+			damage *= 1.0 + skill.execute_bonus
+		var was_alive := target.alive
 		var dealt := target.take_damage(damage, skill.damage_type == SkillData.DamageType.MAGIC,
 				_unit_display_name(caster), Global.SOURCE_SKILL, skill.display_name)
 		_show_damage_feedback(target, dealt, is_crit)
+		# 击杀刷冷却（万剑归宗）。
+		if was_alive and not target.alive and skill.reset_cooldown_on_kill:
+			caster.cooldowns.erase(skill.id)
 	_apply_skill_statuses(caster, skill, target)
 
 
@@ -1038,10 +1046,19 @@ func _apply_skill_hit(caster: BattleUnit, skill: SkillData, target: BattleUnit, 
 func _apply_skill_statuses(caster: BattleUnit, skill: SkillData, target: BattleUnit) -> void:
 	if not is_instance_valid(target) or not target.alive:
 		return
-	if skill.seal_chance > 0.0 and Global.get_chance_success(skill.seal_chance):
-		target.add_status("seal", 0.0, 1)
+	if skill.seal_chance > 0.0:
+		# 面板上的封印命中/抗封终于参与判定：命中率 = 基础概率 + (seal_hit - seal_resist)/100。
+		var chance := skill.seal_chance
+		if caster.stats != null and target.stats != null:
+			chance += (caster.stats.seal_hit - target.stats.seal_resist) / 100.0
+		chance = clampf(chance, 0.0, 1.0)
+		if chance > 0.0 and Global.get_chance_success(chance):
+			target.add_status("seal", 0.0, 1)
 	if skill.silence_chance > 0.0 and Global.get_chance_success(skill.silence_chance):
 		target.add_status("silence", 0.0, maxi(1, skill.silence_turns))
+	# 敌方减益：负值状态（裂甲式破防、剑压压防）。
+	if not skill.debuff_stat.is_empty() and skill.debuff_value != 0.0:
+		target.add_status(skill.debuff_stat, skill.debuff_value, maxi(1, skill.debuff_turns))
 	# 持续伤害（dot）：每回合**结束时**在 BattleUnit.end_turn() 结算。
 	# 第一跳 = 等级 + 技能等级 + 伤害/4（系数在 SkillData.dot_first_* 里，可调），
 	# 之后每跳 = 目标气血上限 × dot_percent。记上施法者名字 + 技能名，统计面板按「持续伤害」分组。

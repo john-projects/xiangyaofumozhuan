@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" uid="uid://sbgbq3puamij" path="res://resources/skills/skill_data.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+id = "jianyu"
+display_name = "剑雨"
+description = "攻击 4 个目标。"
+mana_cost = 10.0
+power = 1.400
+crit_bonus = 0.0
+target_mode = 0
+sect_id = "taixu"
+sect_skill_key = "jianyu"
+max_targets = 4
+cooldown = 1
+tint = Color(0.62, 0.85, 1.0, 1)
+hit_particles = 18
+screen_shake = 6.0
+burst_scale = 1.0

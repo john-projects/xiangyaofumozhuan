@@ -2,7 +2,7 @@
 ##
 ## 为什么用它：不再把整张地图烤成一张图，而是"地表图 + 一堆可复用物件"。
 ## 位置用**归一化坐标**（和 spawn_point / NPC 一样），锚点是物件的**接地点**（脚底/落地处），
-## 运行时按 `position.y` 生成 z_index，于是"人走到房子后面被挡住、走到前面挡住房子"自动成立。
+## 运行时由 WorldMap 按接地点的 Y 坐标排序。
 extends Resource
 class_name MapProp
 
@@ -15,3 +15,6 @@ class_name MapProp
 @export var flip_h := false
 ## 排序微调：有的物件视觉上应该"更靠后/更靠前"，用它加减几十像素。
 @export var sort_bias := 0.0
+## 从本图底图裁出的遮挡轮廓。每个多边形使用底图原始像素坐标，可分开描出栏杆横梁和立柱。
+## 配置后，position 和 sort_bias 只决定前后排序，裁片始终与原图对齐。
+@export var map_cutouts: Array[PackedVector2Array] = []

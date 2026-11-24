@@ -37,8 +37,7 @@ const DEFAULT_UNIT_HEIGHT := 160.0
 @export var spawn_point := Vector2(0.5, 0.62)
 
 @export_group("图层（地表 + 物件）")
-## 物件层：房子/树/桥/摊位等独立 PNG，按接地点做 y 排序（走到后面会被挡、走到前面挡住它）。
-## 配了它就不要再把同样的东西画进 texture 里，否则会出现"双层房子"。
+## 物件层按接地点做 Y 排序。可以放独立贴图，也可以用 MapProp 的轮廓从底图裁出对位遮挡。
 @export var props: Array[MapProp] = []
 ## 地面传送光圈：玩家走进范围就切图。适合放在地图边缘、路口、洞口这类"往外走"的地方。
 ## 和 NPC 传送互补 —— NPC 要对话点按钮，光圈是**踩上去就走**。

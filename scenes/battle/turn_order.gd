@@ -8,17 +8,17 @@ class_name TurnOrder
 
 const Paper := preload("res://styles/paper_ui.gd")
 
-## 出手顺序条：按 Battle 给的队列显示图标，当前出手者加亮放大。
+## 出手顺序条：当前出手者在最右，头像下方的色标区分阵营和当前出手者。
 
 # ── 视觉常量（全局唯一 UI，配色统一比可配重要）──
 
-## 我方边框色。
-const PLAYER_BORDER := Color("#477756")
-## 敌方边框色。
-const ENEMY_BORDER := Color("#a34f45")
+## 标准头像尺寸，和原来的普通头像可视区域一致。
+const PORTRAIT_SIZE := Vector2(46, 46)
+const PLAYER_MARK := Color("#477756")
+const ENEMY_MARK := Color("#a34f45")
 ## 「下一个出手」箭头色。
 const NEXT_ARROW := Paper.VERMILION
-## 阵亡单位整体透明度（panel.modulate.a）。阵亡的已从队列剔除，这里只是兜底。
+## 阵亡单位整体透明度。阵亡的已从队列剔除，这里只是兜底。
 const DEAD_ALPHA := 0.3
 ## 「本轮 / 下一轮」分隔线的颜色：暗金，和回合数那排字同色系但更淡（不抢头像）。
 const DIVIDER_COLOR := Paper.SOFT_INK
@@ -58,7 +58,7 @@ func update_order(units: Array) -> void:
 	_rebuild()
 
 
-## 标记当前出手者并重建高亮。全量重建是因为图标变大 / 边框变粗会让 HBox 重排。
+## 标记当前出手者，重建头像顺序和标记。
 ## 比较高亮用引用相等（unit == _current），传“内容相同的新对象”匹配不上。
 func set_current(unit: BattleUnit) -> void:
 	_current = unit
@@ -104,7 +104,7 @@ func _rebuild() -> void:
 		ordered.append(unit)
 
 	for i in ordered.size():
-		# 第一格和第二格之间插一个右向箭头，表示"他出完手 → 轮到下一个"。
+		# 第一格和第二格之间插一个左向箭头，从右往左读出手顺序。
 		if i == 1:
 			icons.add_child(_make_arrow())
 		# 从这个人开始已经是下一轮：在它前面插一条「下轮」分隔（环状顺序条不加标记看不出分界）。
@@ -112,12 +112,12 @@ func _rebuild() -> void:
 			icons.add_child(_make_round_divider())
 		# `unit == _current` 是引用比较，判断"这个是不是当前出手的人"。
 		icons.add_child(_make_icon(ordered[i], ordered[i] == _current))
-	# 右边贴近伤害统计，队列变长时向左展开。
+	# 右侧锚点固定，队列变长时向左展开。
 	# 必须延后一帧：_make_icon 刚 add_child，容器的最小尺寸这一帧还没算完。
 	_fit_width.call_deferred()
 
 
-## 固定右侧间距，随头像数量调整宽度。
+## 固定与右侧伤害统计的间距，随头像数量调整宽度。
 func _fit_width() -> void:
 	if icons == null:
 		return
@@ -133,10 +133,10 @@ func set_round(n: int) -> void:
 		round_number.text = str(n)
 
 
-## 第一、二格之间的右向箭头（纯装饰，不占点击区域）。
+## 第一、二格之间的左向箭头（纯装饰，不占点击区域）。
 func _make_arrow() -> Control:
 	var arrow := Label.new()
-	arrow.text = "▶"
+	arrow.text = "◀"
 	arrow.add_theme_font_size_override("font_size", 16)
 	arrow.add_theme_color_override("font_color", Paper.tone(NEXT_ARROW))
 	arrow.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -171,56 +171,29 @@ func _make_round_divider() -> Control:
 	return box
 
 
-## 生成一个单位图标（Panel + 铺满的贴图）。is_current 只影响尺寸 64/52 与边框粗细 3/2，
-## **不改边框颜色**（颜色永远代表阵营）。
-## 所有 mouse_filter 都设 IGNORE：顺序条盖在战场上，STOP 会挡住下面单位的点击区域（父子层都要设）。
-## StyleBox 每次 new（共享 Resource 就地改色会污染他人）；贴图在 add_child 后设锚点，stats 为 null 要兜底。
+## 头像保持统一尺寸，阵营色标放在头像下方。
 func _make_icon(unit: BattleUnit, is_current: bool) -> Control:
-	# 当前出手者更大：52 → 64（约 +23%），够明显又不会把顺序条挤变形。
-	var icon_size := 64.0 if is_current else 52.0
+	var entry := VBoxContainer.new()
+	entry.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	entry.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	entry.add_theme_constant_override("separation", 3)
 
-	var panel := Panel.new()
-	panel.custom_minimum_size = Vector2(icon_size, icon_size)
-	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-
-	var style := StyleBoxFlat.new()
-	style.bg_color = Paper.tone(Paper.PAPER if is_current else Paper.INSET)
-	style.set_corner_radius_all(5)
-	style.set_border_width_all(3 if is_current else 2)
-	# 边框颜色只表达阵营，**当前出手者不改色**：高亮只靠"放大一点 + 边框略粗"。
-	# 阵营看的是 unit.is_player（BattleUnit 的运行时属性），不是 stats 里的东西 ——
-	# 同一个 .tres 可以被配成敌方，阵营只看实例上的标记。
-	style.border_color = Paper.tone(PLAYER_BORDER if unit.is_player else ENEMY_BORDER)
-	panel.add_theme_stylebox_override("panel", style)
-
-	var tex := TextureRect.new()
-	# stats 可能没配（null），这里兜底成空贴图而不是报错。
-	# 小格子优先用方形头像；没配头像就退回 icon（全身立绘）。
-	tex.texture = null
+	var portrait := TextureRect.new()
+	portrait.custom_minimum_size = PORTRAIT_SIZE
 	if unit.stats != null:
-		tex.texture = unit.stats.avatar if unit.stats.avatar != null else unit.stats.icon
-	tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	tex.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	panel.add_child(tex)
-	# 入树后再设锚点预设：让贴图铺满 Panel。放在 add_child 之后是更稳的写法
-	# （锚点预设会参考父节点的 rect，父节点未定之前应用可能得到意外结果）。
-	tex.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	tex.offset_left = 3
-	tex.offset_top = 3
-	tex.offset_right = -3
-	tex.offset_bottom = -3
-	if is_current:
-		var mark := Label.new()
-		mark.text = "◆"
-		mark.position = Vector2(4, 1)
-		mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		mark.add_theme_font_size_override("font_size", 12)
-		mark.add_theme_color_override("font_color", Paper.tone(Paper.VERMILION))
-		panel.add_child(mark)
+		portrait.texture = unit.stats.avatar if unit.stats.avatar != null else unit.stats.icon
+	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	entry.add_child(portrait)
 
-	# 阵亡置灰：只调 alpha，保留边框颜色信息（还能看出他是哪一方的）。
+	var mark := ColorRect.new()
+	mark.custom_minimum_size = Vector2(26.0 if is_current else 12.0, 3.0)
+	mark.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	mark.color = Paper.tone(PLAYER_MARK if unit.is_player else ENEMY_MARK)
+	mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	entry.add_child(mark)
+
 	if not unit.alive:
-		panel.modulate.a = DEAD_ALPHA
-
-	return panel
+		entry.modulate.a = DEAD_ALPHA
+	return entry

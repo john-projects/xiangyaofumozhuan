@@ -94,6 +94,18 @@ enum DamageType { PHYSICAL, MAGIC }
 ## true = 作用全体队友（万灵祝福）；false = 只作用于自己/单个目标。
 @export var buff_all_allies := false
 
+@export_group("进阶效果")
+## 斩杀：目标气血比例 ≤ 此值时，本次伤害 ×(1 + execute_bonus)。0 = 不启用。
+@export_range(0.0, 1.0) var execute_threshold := 0.0
+## 斩杀加成（0.5 = +50%，1.0 = 翻倍）。
+@export var execute_bonus := 0.0
+## 敌方减益：命中后给目标挂一条状态（可填 defense / speed / damage_pct / crit_rate 等）。
+@export var debuff_stat := ""
+@export var debuff_value := 0.0
+@export var debuff_turns := 0
+## 击杀后清掉本技能的冷却（万剑归宗这类"击杀刷冷却"的招式）。
+@export var reset_cooldown_on_kill := false
+
 @export_group("视觉")
 ## 飞行体贴图（由公共弹道贴到 Sprite2D 上）。留空 = 画面完全交给外观包；两个都留空也能飞，只是看不见弹体。
 @export var projectile_texture: Texture2D

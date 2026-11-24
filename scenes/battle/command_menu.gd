@@ -21,8 +21,8 @@ signal skill_selected(skill: SkillData)
 @onready var title_label: Label = %TitleLabel
 ## 主菜单按钮容器。
 @onready var main_buttons: VBoxContainer = %MainButtons
-## 技能按钮容器（每次打开技能页都清空重建）。
-@onready var skill_buttons: VBoxContainer = %SkillButtons
+## 技能按钮容器（每次打开技能页都清空重建）。6 门结构法术多，用两列网格。
+@onready var skill_buttons: GridContainer = %SkillButtons
 ## 五个主菜单按钮；绑定时用 bind() 附带指令标识。
 @onready var attack_button: Button = %AttackButton
 ## “法术”按钮：打开技能页，不直接发信号；disabled 在 open_for() 里按有无技能设置。
@@ -122,6 +122,16 @@ func _fit_height() -> void:
 	offset_top = offset_bottom - height
 
 
+## 法术页要把面板拉宽：6 门法术两列排，168px 宽会挤成一列半。
+const PANEL_WIDTH_MAIN := 168.0
+const PANEL_WIDTH_SKILLS := 360.0
+
+
+func _set_wide(wide: bool) -> void:
+	offset_left = offset_right - (PANEL_WIDTH_SKILLS if wide else PANEL_WIDTH_MAIN)
+	_fit_height()
+
+
 func _style_command_button(button: Button) -> void:
 	button.focus_entered.connect(func() -> void: button.theme_type_variation = &"PaperPrimary")
 	button.focus_exited.connect(func() -> void: button.theme_type_variation = &"")
@@ -141,6 +151,7 @@ func _show_main() -> void:
 	main_buttons.visible = true
 	skill_buttons.visible = false
 	back_button.visible = false
+	_set_wide(false)
 	# 键盘导航：把当前可用的主菜单按钮串成一条链（方向键的顺序 = 这里被跳过的按钮不算数）。
 	# 只接线、不抢焦点 —— 抢焦点由 open_for() / _open_skills() / ESC 返回时负责。
 	_wire_dpad(main_buttons.get_children())
@@ -220,6 +231,7 @@ func _open_skills() -> void:
 func _build_skill_page(focus_skill: SkillData) -> void:
 	if _unit == null:
 		return
+	_set_wide(true)
 	for child in skill_buttons.get_children():
 		skill_buttons.remove_child(child)
 		child.queue_free()
@@ -292,6 +304,7 @@ func _make_skill_button(skill: SkillData) -> Button:
 	button.tooltip_text = button.text
 	_style_command_button(button)
 	button.custom_minimum_size = Vector2(0, 46)
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.add_theme_font_size_override("font_size", 20)
 	button.disabled = not _unit.can_use_skill(skill)
 	button.set_meta("skill", skill)

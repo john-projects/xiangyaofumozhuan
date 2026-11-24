@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" uid="uid://sbgbq3puamij" path="res://resources/skills/skill_data.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+id = "jiandun"
+display_name = "剑遁"
+description = "3 回合内防御 +50。"
+mana_cost = 8.0
+crit_bonus = 0.0
+target_mode = 2
+sect_id = "taixu"
+sect_skill_key = "jiandun"
+max_targets = 1
+cooldown = 2
+buff_stat = "defense"
+buff_value = 150.0
+buff_turns = 3
+tint = Color(0.65, 0.8, 1.0, 1)
+hit_particles = 24
+screen_shake = 6.0
+burst_scale = 1.0

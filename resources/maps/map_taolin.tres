@@ -8,6 +8,7 @@
 [ext_resource type="Resource" path="res://resources/units/enemies/偷桃毛猴.tres" id="e1"]
 [ext_resource type="Resource" path="res://resources/units/enemies/草丛毒蜂.tres" id="e2"]
 [ext_resource type="Resource" path="res://resources/units/enemies/顽石精怪.tres" id="e3"]
+[ext_resource type="Script" path="res://resources/maps/map_prop.gd" id="map_prop"]
 
 [sub_resource type="Resource" id="Resource_portal_back"]
 script = ExtResource("p_portal")
@@ -17,12 +18,57 @@ target_map_id = "taohuacun"
 label = "返回桃花村"
 radius = 105.0
 
+[sub_resource type="Resource" id="Resource_foreground_sample"]
+script = ExtResource("map_prop")
+resource_name = "下桥近侧护栏"
+position = Vector2(0.750000, 0.593333)
+map_cutouts = Array[PackedVector2Array]([PackedVector2Array(1987, 1145, 2027, 1161, 2062, 1179, 2100, 1203, 2140, 1232, 2178, 1264, 2175, 1277, 2140, 1248, 2094, 1216, 2053, 1191, 2024, 1173, 1987, 1158),
+PackedVector2Array(1984, 1117, 2024, 1135, 2065, 1157, 2102, 1180, 2143, 1209, 2178, 1240, 2175, 1246, 2140, 1217, 2100, 1187, 2062, 1163, 2021, 1142, 1984, 1124),
+PackedVector2Array(1998, 1100, 2007, 1101, 2010, 1111, 2011, 1158, 2006, 1164, 1998, 1159, 1994, 1114, 1996, 1105),
+PackedVector2Array(2056, 1134, 2064, 1133, 2070, 1138, 2071, 1184, 2066, 1195, 2054, 1187, 2053, 1148),
+PackedVector2Array(2125, 1179, 2132, 1178, 2138, 1182, 2138, 1231, 2133, 1242, 2122, 1233, 2120, 1193),
+PackedVector2Array(2164, 1217, 2174, 1218, 2180, 1224, 2182, 1268, 2177, 1281, 2169, 1279, 2161, 1263, 2162, 1229),
+PackedVector2Array(2016, 1139, 2021, 1141, 2021, 1161, 2017, 1160),
+PackedVector2Array(2030, 1146, 2034, 1148, 2035, 1167, 2031, 1167),
+PackedVector2Array(2043, 1153, 2047, 1155, 2049, 1174, 2044, 1174),
+PackedVector2Array(2076, 1169, 2081, 1172, 2082, 1194, 2078, 1192),
+PackedVector2Array(2088, 1177, 2092, 1180, 2093, 1203, 2088, 1200),
+PackedVector2Array(2104, 1188, 2108, 1191, 2110, 1215, 2106, 1212),
+PackedVector2Array(2146, 1216, 2151, 1221, 2152, 1245, 2148, 1243)])
+
+[sub_resource type="Resource" id="Resource_upper_bridge_rail"]
+script = ExtResource("map_prop")
+resource_name = "上桥近侧木栏"
+position = Vector2(0.790000, 0.456000)
+map_cutouts = Array[PackedVector2Array]([PackedVector2Array(2114, 877, 2152, 883, 2186, 895, 2227, 915, 2259, 938, 2279, 956, 2276, 964, 2253, 947, 2221, 924, 2184, 906, 2149, 892, 2114, 889),
+PackedVector2Array(2120, 909, 2155, 915, 2192, 927, 2221, 938, 2256, 959, 2285, 976, 2279, 985, 2250, 967, 2215, 947, 2189, 938, 2152, 927, 2120, 921),
+PackedVector2Array(2111, 854, 2120, 853, 2129, 857, 2129, 915, 2120, 924, 2111, 915),
+PackedVector2Array(2215, 883, 2227, 883, 2233, 889, 2233, 938, 2224, 947, 2215, 938),
+PackedVector2Array(2273, 927, 2285, 924, 2294, 930, 2291, 979, 2282, 990, 2273, 985),
+PackedVector2Array(2134, 889, 2140, 889, 2140, 915, 2134, 912),
+PackedVector2Array(2149, 892, 2153, 893, 2153, 918, 2149, 915),
+PackedVector2Array(2163, 898, 2168, 901, 2168, 924, 2163, 921),
+PackedVector2Array(2178, 904, 2182, 906, 2184, 930, 2179, 927),
+PackedVector2Array(2192, 909, 2197, 911, 2198, 935, 2194, 933),
+PackedVector2Array(2239, 927, 2244, 933, 2244, 959, 2239, 956),
+PackedVector2Array(2253, 938, 2259, 941, 2262, 967, 2256, 964)])
+
+[sub_resource type="Resource" id="Resource_stream_peach"]
+script = ExtResource("map_prop")
+resource_name = "溪边伸到小路的桃枝"
+position = Vector2(0.509000, 0.720000)
+map_cutouts = Array[PackedVector2Array]([PackedVector2Array(1555, 1286, 1575, 1277, 1587, 1266, 1601, 1268, 1613, 1283, 1633, 1277, 1645, 1286, 1645, 1309, 1636, 1326, 1648, 1341, 1639, 1358, 1630, 1364, 1630, 1384, 1616, 1393, 1596, 1381, 1578, 1370, 1561, 1376, 1546, 1355),
+PackedVector2Array(1520, 1352, 1546, 1344, 1564, 1355, 1584, 1355, 1607, 1370, 1628, 1390, 1645, 1396, 1636, 1413, 1651, 1419, 1645, 1442, 1630, 1457, 1610, 1445, 1599, 1460, 1584, 1445, 1567, 1457, 1561, 1480, 1546, 1491, 1532, 1480, 1523, 1465, 1509, 1471, 1506, 1454, 1489, 1448, 1491, 1425, 1506, 1405),
+PackedVector2Array(1636, 1329, 1654, 1326, 1674, 1335, 1688, 1329, 1706, 1315, 1720, 1326, 1735, 1338, 1726, 1352, 1706, 1358, 1697, 1378, 1685, 1387, 1671, 1378, 1659, 1390, 1645, 1376, 1630, 1364),
+PackedVector2Array(1645, 1471, 1659, 1460, 1668, 1448, 1683, 1451, 1691, 1465, 1683, 1477, 1697, 1483, 1703, 1494, 1694, 1503, 1677, 1494, 1662, 1500, 1651, 1491)])
+
 [resource]
 script = ExtResource("1_mapdata")
 id = "taolin"
 display_name = "桃林"
 texture = ExtResource("2_texture")
 walk_mask = ExtResource("walk_mask")
+props = Array[ExtResource("map_prop")]([SubResource("Resource_foreground_sample"), SubResource("Resource_upper_bridge_rail"), SubResource("Resource_stream_peach")])
 map_scale = 1.0
 unit_height = 160.0
 spawn_point = Vector2(0.380, 0.802)

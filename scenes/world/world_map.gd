@@ -113,8 +113,10 @@ const PANEL_BOTTOM_MARGIN := 24.0
 const PANEL_OPTION_HEIGHT := 38.0
 const PANEL_OPTION_FONT := 20
 
-## 玩家移动时的边缘留白（像素，世界坐标）；_move_player() 用它做 clamp。
+## 没有蒙层的地图保留画布边缘留白。有蒙层时以蒙层为边界。
 const EDGE_MARGIN := 60.0
+## 直行受阻时，在蒙层上寻找可以绕过小拐角的最近落脚点。
+const WALK_CORNER_REACH := 12
 
 # ── 跟随队伍的数值（只影响观感，不影响任何玩法数据）──
 ## 地图上角色（玩家 + 跟随队友）的**显示高度**（像素），与贴图分辨率无关。
@@ -196,6 +198,8 @@ var _map_names: Dictionary = {}
 ## GameRoot 可在 add_child 之前设：非 INF 时优先当出生点（归一化），实现"打完战斗回到原地"。
 ## ⚠ Vector2.INF 是"没设过"的哨兵，必须在 add_child 前赋值（_ready() 会立刻读它）。
 var spawn_override := Vector2.INF
+## 打完战斗回图时，优先恢复队员脚点和队长走过的路线。
+var formation_override: Dictionary = {}
 
 ## 世界像素尺寸 = 图片尺寸 × map_scale，所有像素换算的唯一依据。ZERO = 没配图，_process 直接跳过。
 var _map_size := Vector2.ZERO
@@ -403,7 +407,8 @@ func _ready() -> void:
 		_anchor_sprite_feet(player_sprite)     # 脚底落到原点（阴影就在脚下）
 	_refresh_weapon_visuals()
 	player_fallback.visible = icon == null and _player_anim == null
-	player.position = _safe_spawn_position(_world_pos(_spawn_normalized()))
+	var desired_position: Vector2 = formation_override.get("leader", _world_pos(_spawn_normalized()))
+	player.position = _safe_spawn_position(desired_position)
 	_style_party_shadow(player.get_node("Shadow") as Polygon2D)
 	_leader_key = GameRoot.character_key(_leader_stats())
 
@@ -518,7 +523,12 @@ func _spawn_props() -> void:
 	if _map == null or _map.props.is_empty() or _map_size == Vector2.ZERO:
 		return
 	for prop in _map.props:
-		if prop == null or prop.texture == null:
+		if prop == null:
+			continue
+		if not prop.map_cutouts.is_empty():
+			_add_map_cutouts(prop)
+			continue
+		if prop.texture == null:
 			continue
 		var holder := Node2D.new()
 		holder.name = "Prop_%s" % prop.texture.resource_path.get_file().get_basename()
@@ -538,6 +548,25 @@ func _spawn_props() -> void:
 		add_child(holder)
 
 
+## 用原图像素同时定义轮廓与 UV，前景在排序时移动层级，画面始终对齐底图。
+func _add_map_cutouts(prop: MapProp) -> void:
+	var holder := Node2D.new()
+	holder.name = prop.resource_name if not prop.resource_name.is_empty() else "MapCutout"
+	holder.position = prop.position * _map_size + Vector2(0.0, prop.sort_bias)
+	for outline in prop.map_cutouts:
+		if outline.size() < 3:
+			continue
+		var cutout := Polygon2D.new()
+		var vertices := PackedVector2Array()
+		for point in outline:
+			vertices.append(point * _map.map_scale - holder.position)
+		cutout.polygon = vertices
+		cutout.uv = outline
+		cutout.texture = _map.texture
+		holder.add_child(cutout)
+	add_child(holder)
+
+
 ## 载入并缓存掩膜像素（白=可走 / 黑=阻挡）。没有掩膜的图保持"全图可走"。
 func _load_walk_mask() -> void:
 	_walk_image = null
@@ -553,7 +582,7 @@ func _is_walkable(world_pos: Vector2) -> bool:
 	if _walk_image == null:
 		return true
 	var scale := maxf(_map.map_scale, 0.001)
-	var px := Vector2i(world_pos / scale)
+	var px := Vector2i((world_pos / scale).floor())
 	if px.x < 0 or px.y < 0 or px.x >= _walk_image.get_width() or px.y >= _walk_image.get_height():
 		return false
 	return _walk_image.get_pixelv(px).r > 0.5
@@ -583,6 +612,8 @@ func _safe_spawn_position(desired: Vector2) -> Vector2:
 
 
 func _clamp_to_map(pos: Vector2) -> Vector2:
+	if _walk_image != null:
+		return pos.clamp(Vector2.ZERO, (_map_size - Vector2.ONE * 0.01).max(Vector2.ZERO))
 	var margin := Vector2.ONE * EDGE_MARGIN
 	return pos.clamp(margin, (_map_size - margin).max(margin))
 
@@ -591,19 +622,55 @@ func _clamp_to_map(pos: Vector2) -> Vector2:
 func _walk_destination(start: Vector2, motion: Vector2) -> Vector2:
 	if _walk_image == null:
 		return _clamp_to_map(start + motion)
-	var steps := maxi(1, ceili(motion.length() / maxf(_map.map_scale, 0.001)))
+	var pixel_size := maxf(_map.map_scale, 0.001)
+	var steps := maxi(1, ceili(motion.length() / pixel_size))
 	var step := motion / steps
 	var pos := start
 	for i in range(steps):
 		var target := _clamp_to_map(pos + step)
+		if target == pos:
+			break
+		var x_only := Vector2(target.x, pos.y)
+		var y_only := Vector2(pos.x, target.y)
+		var diagonal := target.x != pos.x and target.y != pos.y
+		if not diagonal:
+			if _is_walkable(target):
+				pos = target
+				continue
+			var correction := _walk_corner_correction(pos, target - pos, pixel_size)
+			if correction == Vector2.ZERO:
+				break
+			pos += correction
+			continue
+		var can_step_x := _is_walkable(x_only)
+		var can_step_y := _is_walkable(y_only)
+		if not can_step_x and not can_step_y:
+			break
 		if _is_walkable(target):
 			pos = target
+		elif can_step_x and (not can_step_y or absf(step.x) >= absf(step.y)):
+			pos = x_only
 		else:
-			if _is_walkable(Vector2(target.x, pos.y)):
-				pos.x = target.x
-			if _is_walkable(Vector2(pos.x, target.y)):
-				pos.y = target.y
+			pos = y_only
 	return pos
+
+
+## 小拐角处只横移到最近的连续通路，每步仍按本帧的移动预算走。
+func _walk_corner_correction(pos: Vector2, step: Vector2, pixel_size: float) -> Vector2:
+	var forward := step.normalized() * pixel_size
+	var side := forward.orthogonal()
+	var nearest := WALK_CORNER_REACH + 1
+	var correction := Vector2.ZERO
+	for side_sign: int in [1, -1]:
+		for distance in range(1, nearest):
+			var probe := pos + side * side_sign * distance
+			if not _is_walkable(probe):
+				break
+			if _is_walkable(probe + forward) and _is_walkable(probe + forward * 2.0):
+				nearest = distance
+				correction = side.normalized() * side_sign * step.length()
+				break
+	return correction
 
 
 ## 出生点（归一化），优先级：
@@ -828,7 +895,6 @@ func _sync_map_hud_visibility() -> void:
 
 
 ## 按输入向量移动玩家并夹在地图内；dash 按住即持续冲刺，flip_h 只在 |dir.x| > 0.01 时更新以免朝向抖动。
-## 上界写 maxf(EDGE_MARGIN, size - EDGE_MARGIN)：地图比两倍留白还小时，否则会把玩家拉到图外。
 ## 配了帧动画时改用 8 方位朝向（不再靠 flip_h 镜像），并把动作切成 run / idle。
 func _move_player(delta: float) -> void:
 	# 巡逻中：用巡逻方向顶替玩家输入（没有输入时才算）
@@ -857,7 +923,7 @@ func _move_player(delta: float) -> void:
 				_patrol_stuck = 0.0
 	if _player_anim != null:
 		_player_anim.set_facing(_player_anim.facing_from_vector(face_dir))
-		_player_anim.play("run")
+		_player_anim.play("run" if _is_moving else "idle")
 	elif absf(dir.x) > 0.01:
 		player_sprite.flip_h = dir.x < 0.0
 
@@ -915,7 +981,8 @@ func _setup_party_visuals() -> void:
 	if _leader_name_label == null:
 		_leader_name_label = _make_name_plate(player, 18, NAME_COLOR_ALLY, _leader_stats())
 	_update_leader_name()
-	_rebuild_companions()
+	_rebuild_companions(formation_override)
+	formation_override = {}
 
 
 ## 队长换人后重建地图上的玩家立绘：3D 头像 / 8 方位帧动画 / 静态贴图三选一。
@@ -984,27 +1051,76 @@ func _same_character(a: UnitStats, b: UnitStats) -> bool:
 	return GameRoot.character_key(a) == GameRoot.character_key(b)
 
 
-## 按 deployed 重建跟随者（队长本人不算）。旧小人释放，轨迹预填一条向后的直线，队友一出生就排在身后。
-## 调用点：_setup_party_visuals()、notify_party_changed()。
-func _rebuild_companions() -> void:
+## 离开地图前复制队员脚点和轨迹。用角色键匹配成员，重建节点后也能恢复对应位置。
+func capture_party_formation() -> Dictionary:
+	var positions := {}
+	for node in _companions:
+		if is_instance_valid(node):
+			var key := GameRoot.character_key(node.get_meta("character") as UnitStats)
+			positions[key] = node.position
+	return {"leader": player.position, "companions": positions, "trail": _trail.duplicate()}
+
+
+func _can_place_companion(pos: Vector2) -> bool:
+	return _clamp_to_map(pos).is_equal_approx(pos) and _is_walkable(pos)
+
+
+## 按 deployed 重建跟随者。回图和队伍变化时优先沿用当前地图上有效的站位。
+func _rebuild_companions(formation: Dictionary = {}) -> void:
+	var saved := capture_party_formation() if formation.is_empty() else formation
 	for node in _companions:
 		if is_instance_valid(node):
 			node.queue_free()
 	_companions.clear()
-	# 轨迹预填：从队长脚下向左铺一条直线 —— 跟随者一出生就排在队伍该在的位置，不会叠在队长身上。
+
+	var positions: Dictionary = {}
+	var previous_leader: Vector2 = saved.get("leader", Vector2.INF)
 	_trail.clear()
-	for i in TRAIL_MAX:
-		_trail.append(player.position - Vector2(TRAIL_SPACING * i, 0.0))
-	_last_trail_pos = player.position
+	if previous_leader.is_equal_approx(player.position):
+		positions = saved.get("companions", {})
+		for point: Vector2 in saved.get("trail", []):
+			if _can_place_companion(point):
+				_trail.append(point)
+
 	var leader := _leader_stats()
-	var index := 0
+	var followers: Array[UnitStats] = []
 	for stats in deployed:
-		if stats == null or _same_character(stats, leader):
-			continue
-		index += 1
+		if stats != null and not _same_character(stats, leader):
+			followers.append(stats)
+	if _trail.is_empty():
+		_seed_companion_trail(followers.size())
+	_last_trail_pos = _trail[0]
+
+	for i in followers.size():
+		var stats := followers[i]
 		var node := _make_companion(stats)
-		node.position = _trail[mini(index * TRAIL_STEP, _trail.size() - 1)]
+		var target := _trail[mini((i + 1) * TRAIL_STEP, _trail.size() - 1)]
+		var saved_pos: Vector2 = positions.get(GameRoot.character_key(stats), target)
+		node.position = saved_pos if _can_place_companion(saved_pos) else target
 		_companions.append(node)
+
+
+## 首次进图时还没有脚印，沿可走区域预填。窄路放不下整队时缩短间距。
+func _seed_companion_trail(follower_count: int) -> void:
+	var steps := follower_count * TRAIL_STEP
+	var longest: Array[Vector2] = [player.position]
+	for direction in 8:
+		var step := Vector2.LEFT.rotated(direction * TAU / 8.0) * TRAIL_SPACING
+		var path: Array[Vector2] = [player.position]
+		for i in steps:
+			var previous: Vector2 = path.back()
+			var next := previous + step
+			if not _can_place_companion(next) or not _walk_destination(previous, step).is_equal_approx(next):
+				break
+			path.append(next)
+		if path.size() > longest.size():
+			longest = path
+		if longest.size() == steps + 1:
+			break
+
+	var stride := float(longest.size() - 1) / maxi(1, steps)
+	for i in range(steps + 1):
+		_trail.append(longest[roundi(i * stride)])
 
 
 ## 给某个立绘精灵挂上「手持武器」+ 光效。
@@ -1143,8 +1259,9 @@ func _update_trail() -> void:
 	var pos := _last_trail_pos
 	for i in steps:
 		pos += step_vec
-		_trail.push_front(pos)
-	_last_trail_pos = pos          # 不足一个间隔的零头留到下一帧，不丢
+		if _can_place_companion(pos):
+			_trail.push_front(pos)
+	_last_trail_pos = player.position
 	if _trail.size() > TRAIL_MAX:
 		_trail.resize(TRAIL_MAX)
 
@@ -1162,7 +1279,12 @@ func _update_companions(delta: float) -> void:
 			continue
 		var target: Vector2 = _trail[mini((i + 1) * TRAIL_STEP, _trail.size() - 1)]
 		var before := node.position
-		node.position = before.lerp(target, weight)
+		if _can_place_companion(before):
+			var next := _walk_destination(before, (target - before) * weight)
+			if _can_place_companion(next):
+				node.position = next
+		else:
+			node.position = target
 		var moved := node.position - before
 		var sprite := node.get_node_or_null(^"Sprite") as Sprite2D
 		if sprite != null and sprite.visible and absf(moved.x) > 0.05:

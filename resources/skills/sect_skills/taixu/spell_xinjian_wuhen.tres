@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" uid="uid://sbgbq3puamij" path="res://resources/skills/skill_data.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+id = "xinjian_wuhen"
+display_name = "心剑无痕"
+description = "2 回合内暴击率 +20%。"
+mana_cost = 10.0
+crit_bonus = 0.0
+target_mode = 2
+sect_id = "taixu"
+sect_skill_key = "xinjian_wuhen"
+max_targets = 1
+cooldown = 2
+buff_stat = "crit_rate"
+buff_value = 20.0
+buff_turns = 2
+tint = Color(0.9, 0.95, 1.0, 1)
+hit_particles = 24
+screen_shake = 6.0
+burst_scale = 1.0

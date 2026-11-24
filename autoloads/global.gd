@@ -65,33 +65,117 @@ const SECTS := {
 ## 门派的展示顺序（也是建邺城 NPC 的排列顺序）。
 const SECT_ORDER := ["taixu", "piaomiao", "zixiao", "wanyao", "xingluo"]
 
-## 门派技能表：每派 2 被动 + 3 主动，拜入时全部学会 1 级，之后花经验 + 金币升级（上限 100）。
+## 门派技能表：太虚剑宗用 6 门技能 + 法术（skills），其余门派 2 被动 + 3 主动（passives/actives）。
+## 拜入时全部学会 1 级，之后花经验 + 金币升级（上限 100）。
 ## 被动字段：stat（映射 UnitStats 的字段，*_pct / rate 均为百分比口径）/ per_level / desc。
 ## 主动字段：targets（按等级取"≤level 的最大档"，targets_all 表示全体）、damage / fixed_damage / hits、
 ##   seal / silence、heal / hot、buff（buff_per_level + buff_self / buff_all）。
 ## ⚠ 主动技能目前只有数据与说明，战斗里还不会自动释放。
 const SECT_SKILLS := {
 	"taixu": {
-		"passives": [
-			{"id": "taixu_jiandian", "name": "太虚剑典", "stat": "damage_pct", "per_level": 1.0,
-				"lore": "太虚剑宗入门心法，讲的是「剑不在锋，在意」。弟子每日以指画剑，画满三年才授真剑。",
-				"desc": "太虚剑意淬体：每级提升 1% 伤害。"},
-			{"id": "jianxin_tongming", "name": "剑心通明", "stat": "crit_rate", "per_level": 0.5,
-				"lore": "心若明镜，剑自来。相传创此心法者，在一场雷雨里看剑入神，醒来时剑已在手，人已在檐上。",
-				"desc": "剑心澄澈：每级提升 0.5% 暴击率。"},
-		],
-		"actives": [
-			{"id": "sanchi_qingfeng", "name": "三尺青锋", "damage": true,
-				"desc": "攻击 2 个目标；技能达到 30 级后攻击 3 个目标。",
-			"lore": "剑出三尺，清风自随。太虚弟子最爱这招——收剑之后，风还在。",
-				"targets": [{"level": 1, "count": 2}, {"level": 30, "count": 3}]},
-			{"id": "taixu_shenjian", "name": "太虚神剑", "damage": true, "hits": 3,
-				"desc": "对单个目标连续攻击 3 次。",
-			"lore": "一剑分三，三剑同至。这一式原是给守山门的人练的，一敌十不够用，便练成一敌三十。",
-				"targets": [{"level": 1, "count": 1}]},
-			{"id": "renjian_heyi", "name": "人剑合一", "buff": "crit_rate", "buff_per_level": 1.0, "buff_self": true,
-				"lore": "剑即是我，我即是剑。练到这层的人往往话很少，因为已经没什么可说的了。",
-				"desc": "进入状态：一段时间内暴击率提升（随技能等级成长）。"},
+		"skills": [
+			{
+				"id": "taixu_yujian", "name": "御剑诀", "stat": "damage_pct", "per_level": 0.4,
+				"lore": "御剑之道，不在剑利，在剑快。快一分，便是生死。",
+				"desc": "御剑淬意：每级提升 0.4% 伤害。",
+				"spells": [
+					{"id": "yijian_donglai", "name": "一剑东来", "unlock": 1,
+						"desc": "对单个目标造成 2.0 倍伤害。",
+						"lore": "剑自东来，人未至，剑先至。"},
+					{"id": "taixu_shenjian", "name": "太虚神剑", "unlock": 30,
+						"desc": "对单个目标连续攻击 3 次。",
+						"lore": "一剑分三，三剑同至。这一式原是给守山门的人练的。"},
+					{"id": "duanyue_shi", "name": "断岳式", "unlock": 60,
+						"desc": "对单个目标造成 2.8 倍伤害；目标气血低于 30% 时伤害 +50%。",
+						"lore": "一剑断岳，山崩于前而色不变。"},
+				],
+			},
+			{
+				"id": "taixu_jianzhen", "name": "剑阵", "stat": "crit_rate", "per_level": 0.2,
+				"lore": "一剑不成阵，万剑才是阵。阵成，天罗地网。",
+				"desc": "剑阵加持：每级提升 0.2% 暴击率。",
+				"spells": [
+					{"id": "sanchi_qingfeng", "name": "三尺青锋", "unlock": 1,
+						"desc": "攻击 2 个目标，30 级后 3 个。",
+						"lore": "剑出三尺，清风自随。收剑之后，风还在。",
+						"targets": [{"level": 1, "count": 2}, {"level": 30, "count": 3}]},
+					{"id": "jianyu", "name": "剑雨", "unlock": 30,
+						"desc": "攻击 4 个目标。",
+						"lore": "剑落如雨，躲得开第一把，躲不开第四把。",
+						"targets": [{"level": 30, "count": 4}]},
+					{"id": "wanjian_guizong", "name": "万剑归宗", "unlock": 60,
+						"desc": "攻击全体敌人；击杀任一目标时冷却清零。",
+						"lore": "万剑归宗，一宗既出，再无余剑。",
+						"targets_all": true},
+				],
+			},
+			{
+				"id": "taixu_xinjian", "name": "心剑", "stat": "crit_damage_bonus", "per_level": 0.2,
+				"lore": "心剑无锋，伤人于念。",
+				"desc": "心剑淬神：每级提升 0.2% 暴击伤害。",
+				"spells": [
+					{"id": "liejia_shi", "name": "裂甲式", "unlock": 1,
+						"desc": "造成 1.4 倍伤害，并降低目标 20% 防御，2 回合。",
+						"lore": "甲再厚，也厚不过一道裂缝。"},
+					{"id": "jianya", "name": "剑压", "unlock": 30,
+						"desc": "造成 0.8 倍伤害，60% 概率定身 1 回合，并降低 15% 防御。",
+						"lore": "不必出剑，剑意压下来，人已经跪了。"},
+					{"id": "xinjian_wuhen", "name": "心剑无痕", "unlock": 60,
+						"desc": "2 回合内暴击率 +20%。",
+						"lore": "心剑无痕，出鞘无声，回鞘无血。"},
+				],
+			},
+			{
+				"id": "taixu_jianyi", "name": "剑意", "stat": "crit_rate", "per_level": 0.1,
+				"lore": "剑意不是杀气，是不得不发。",
+				"desc": "剑意凝神：每级提升 0.1% 暴击率。",
+				"spells": [
+					{"id": "renjian_heyi", "name": "人剑合一", "unlock": 1,
+						"desc": "3 回合内暴击率 +15%、暴击伤害 +30%。",
+						"lore": "剑即是我，我即是剑。练到这层的人往往话很少。"},
+					{"id": "jianyi_lingyun", "name": "剑意凌云", "unlock": 30,
+						"desc": "3 回合内伤害 +20%。",
+						"lore": "剑意凌云，先有凌云之意，才有凌云之剑。"},
+					{"id": "wanjian_guixin", "name": "万剑归心", "unlock": 60,
+						"desc": "对单个目标造成 3.2 倍伤害。",
+						"lore": "万剑归心，心之所向，剑之所至。"},
+				],
+			},
+			{
+				"id": "taixu_shenfa", "name": "身剑", "stat": "speed", "per_level": 0.2,
+				"lore": "身随剑走，剑随身行。",
+				"desc": "身剑合一：每级提升 0.2 点速度。",
+				"spells": [
+					{"id": "yujian_qianli", "name": "御剑千里", "unlock": 1,
+						"desc": "2 回合内速度 +30。",
+						"lore": "御剑千里，一日看尽中州花。"},
+					{"id": "jiandun", "name": "剑遁", "unlock": 30,
+						"desc": "3 回合内防御 +50。",
+						"lore": "剑遁不是逃，是把剑横在身前。"},
+					{"id": "guishao", "name": "归鞘", "unlock": 60,
+						"desc": "回复自身气血。",
+						"lore": "剑归鞘，人归家。"},
+				],
+			},
+			{
+				"id": "taixu_jiandian_gate", "name": "太虚剑典", "stat": "damage_pct", "per_level": 0.2,
+				"lore": "太虚剑宗立派之本，一剑一世界。",
+				"desc": "剑典总纲：每级提升 0.2% 伤害。",
+				"spells": [
+					{"id": "yizhi_huajian", "name": "以指画剑", "unlock": 1,
+						"desc": "3 回合内伤害 +15%。",
+						"lore": "以指画剑，画满三年，才授真剑。"},
+					{"id": "jianxin_tongming", "name": "剑心通明", "unlock": 30,
+						"desc": "3 回合内暴击率 +15%。",
+						"lore": "心若明镜，剑自来。"},
+					{"id": "renjian_heyi_zhong", "name": "人剑合一·终", "unlock": 60,
+						"desc": "3 回合内伤害 +30%。",
+						"lore": "人剑合一练到终处，人便是剑，剑便是人。"},
+					{"id": "jian_ershisan", "name": "剑二十三", "unlock": 90,
+						"desc": "对单个目标造成 5.0 倍伤害；目标气血低于 50% 时伤害翻倍。冷却 4 回合。",
+						"lore": "剑二十三，不是第二十三剑，是只能出一次的最后一剑。"},
+				],
+			},
 		],
 	},
 	"piaomiao": {
@@ -542,11 +626,77 @@ func sect_actives(sect_id: String) -> Array:
 ## 全部技能的显示名（被动在前、主动在后）。
 func sect_skill_names(sect_id: String) -> Array[String]:
 	var out: Array[String] = []
+	if sect_uses_gates(sect_id):
+		for gate in sect_gates(sect_id):
+			out.append(String(gate["name"]))
+		return out
 	for skill in sect_passives(sect_id):
 		out.append(String(skill["name"]))
 	for skill in sect_actives(sect_id):
 		out.append(String(skill["name"]))
 	return out
+
+
+## ── 6 门技能结构（太虚剑宗先转，其余门派仍用 passives/actives）──
+
+## 这个门派是否使用"6 门技能 + 法术"结构。
+func sect_uses_gates(sect_id: String) -> bool:
+	return sect_skill_table(sect_id).has("skills")
+
+
+## 6 门技能数组。
+func sect_gates(sect_id: String) -> Array:
+	return sect_skill_table(sect_id).get("skills", [])
+
+
+## 按 id 找一门技能（找不到返回空字典）。
+func sect_gate(sect_id: String, gate_id: String) -> Dictionary:
+	for gate in sect_gates(sect_id):
+		if String(gate.get("id", "")) == gate_id:
+			return gate
+	return {}
+
+
+## 一门技能下的法术数组。
+func sect_gate_spells(gate: Dictionary) -> Array:
+	return gate.get("spells", [])
+
+
+## 按 id 找法术定义（返回副本，附 gate_id / gate_name）。
+func sect_spell_def(sect_id: String, spell_id: String) -> Dictionary:
+	for gate in sect_gates(sect_id):
+		for spell in sect_gate_spells(gate):
+			if String(spell.get("id", "")) == spell_id:
+				var out: Dictionary = spell.duplicate()
+				out["gate_id"] = String(gate.get("id", ""))
+				out["gate_name"] = String(gate.get("name", ""))
+				return out
+	return {}
+
+
+## 6 门结构下：法术 .tres 路径。优先 spell_<id>.tres，兼容旧的 skill_<id>.tres。
+func sect_spell_scene_path(sect_id: String, spell_id: String) -> String:
+	var base := "res://resources/skills/sect_skills/%s/" % sect_id
+	var path := base + "spell_%s.tres" % spell_id
+	if ResourceLoader.exists(path):
+		return path
+	path = base + "skill_%s.tres" % spell_id
+	if ResourceLoader.exists(path):
+		return path
+	return ""
+
+
+## 6 门结构下：加载法术的 SkillData（带缓存；找不到返回 null）。
+func sect_spell_resource(sect_id: String, spell_id: String) -> SkillData:
+	var key := "%s/%s" % [sect_id, spell_id]
+	if _sect_skill_cache.has(key):
+		return _sect_skill_cache[key]
+	var path := sect_spell_scene_path(sect_id, spell_id)
+	if path.is_empty():
+		return null
+	var res := load(path) as SkillData
+	_sect_skill_cache[key] = res
+	return res
 
 
 ## 主动技能在 level 级的目标数：取 targets 里"≤level 的最大档"；targets_all 返回 -1（显示"全体"）。

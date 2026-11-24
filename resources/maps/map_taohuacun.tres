@@ -18,6 +18,7 @@
 [ext_resource type="Texture2D" path="res://assets/sprites/npc/商人-说书人.png" id="n_shuoshu"]
 [ext_resource type="Script" path="res://resources/maps/map_portal.gd" id="p_portal"]
 [ext_resource type="Texture2D" path="res://assets/sprites/npc/商人-防具商.png" id="n_fangju"]
+[ext_resource type="Script" path="res://resources/maps/map_prop.gd" id="map_prop"]
 
 [sub_resource type="Resource" id="Resource_chuanfu"]
 script = ExtResource("3_npc")
@@ -132,12 +133,38 @@ dialogue = "项链与腰带，护身又养气。首饰商暂时借了防具商�
 action = 4
 sell_types = Array[int]([4, 7, 8])
 
+[sub_resource type="Resource" id="Resource_foreground_sample"]
+script = ExtResource("map_prop")
+resource_name = "商铺檐布"
+position = Vector2(0.210000, 0.538000)
+map_cutouts = Array[PackedVector2Array]([PackedVector2Array(569, 1038, 588, 1034, 611, 1028, 637, 1019, 669, 1006, 689, 995, 706, 985, 707, 1019, 708, 1063, 712, 1076, 701, 1077, 698, 1074, 689, 1078, 685, 1089, 677, 1087, 669, 1089, 665, 1100, 657, 1096, 649, 1106, 642, 1106, 638, 1102, 630, 1107, 624, 1113, 613, 1114, 609, 1110, 604, 1112, 597, 1118, 589, 1117, 580, 1125, 575, 1127, 574, 1087)])
+
+[sub_resource type="Resource" id="Resource_plaza_peach"]
+script = ExtResource("map_prop")
+resource_name = "广场桃树"
+position = Vector2(0.401000, 0.652000)
+map_cutouts = Array[PackedVector2Array]([PackedVector2Array(976, 1266, 990, 1254, 979, 1239, 1008, 1228, 1019, 1205, 1025, 1187, 1037, 1199, 1051, 1213, 1066, 1205, 1077, 1182, 1074, 1158, 1100, 1156, 1112, 1182, 1127, 1182, 1135, 1205, 1124, 1222, 1135, 1239, 1121, 1254, 1132, 1266, 1115, 1289, 1100, 1283, 1086, 1289, 1074, 1271, 1060, 1280, 1045, 1274, 1031, 1292, 1014, 1277, 1005, 1297, 990, 1292, 979, 1283),
+PackedVector2Array(1092, 1208, 1124, 1187, 1153, 1190, 1173, 1211, 1184, 1231, 1205, 1239, 1213, 1260, 1208, 1289, 1190, 1289, 1182, 1309, 1164, 1306, 1156, 1292, 1141, 1297, 1127, 1283, 1115, 1268)])
+
+[sub_resource type="Resource" id="Resource_village_bridge_rail"]
+script = ExtResource("map_prop")
+resource_name = "村内拱桥近侧木栏"
+position = Vector2(0.597000, 0.632000)
+map_cutouts = Array[PackedVector2Array]([PackedVector2Array(1378, 1211, 1428, 1205, 1462, 1211, 1535, 1228, 1587, 1251, 1628, 1277, 1671, 1306, 1694, 1335, 1685, 1344, 1662, 1318, 1619, 1286, 1584, 1263, 1535, 1239, 1462, 1222, 1428, 1216, 1378, 1222),
+PackedVector2Array(1378, 1257, 1428, 1251, 1462, 1254, 1529, 1271, 1593, 1300, 1642, 1326, 1688, 1361, 1683, 1370, 1630, 1341, 1587, 1309, 1529, 1283, 1462, 1266, 1428, 1263, 1378, 1268),
+PackedVector2Array(1373, 1199, 1381, 1196, 1387, 1208, 1387, 1277, 1378, 1283, 1370, 1271),
+PackedVector2Array(1457, 1199, 1468, 1193, 1477, 1205, 1474, 1283, 1465, 1300, 1454, 1292),
+PackedVector2Array(1546, 1219, 1561, 1216, 1567, 1225, 1567, 1309, 1558, 1326, 1544, 1318),
+PackedVector2Array(1628, 1268, 1642, 1266, 1651, 1271, 1651, 1347, 1642, 1361, 1628, 1352),
+PackedVector2Array(1677, 1297, 1691, 1292, 1700, 1297, 1700, 1376, 1683, 1376, 1674, 1367)])
+
 [resource]
 script = ExtResource("1_mapdata")
 id = "taohuacun"
 display_name = "桃花村"
 texture = ExtResource("2_texture")
 walk_mask = ExtResource("walk_mask")
+props = Array[ExtResource("map_prop")]([SubResource("Resource_foreground_sample"), SubResource("Resource_plaza_peach"), SubResource("Resource_village_bridge_rail")])
 map_scale = 1.0
 unit_height = 160.0
 spawn_point = Vector2(0.419, 0.489)

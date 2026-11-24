@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" uid="uid://sbgbq3puamij" path="res://resources/skills/skill_data.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+id = "liejia_shi"
+display_name = "裂甲式"
+description = "造成 1.4 倍伤害，并降低目标 20% 防御，2 回合。"
+mana_cost = 6.0
+power = 1.400
+crit_bonus = 0.0
+target_mode = 0
+sect_id = "taixu"
+sect_skill_key = "liejia_shi"
+max_targets = 1
+debuff_stat = "defense"
+debuff_value = -150.0
+debuff_turns = 2
+tint = Color(1.0, 0.72, 0.5, 1)
+hit_particles = 24
+screen_shake = 6.0
+burst_scale = 1.0

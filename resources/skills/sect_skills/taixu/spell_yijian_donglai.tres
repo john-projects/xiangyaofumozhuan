@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" uid="uid://sbgbq3puamij" path="res://resources/skills/skill_data.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+id = "yijian_donglai"
+display_name = "一剑东来"
+description = "对单个目标造成 2.0 倍伤害。"
+mana_cost = 6.0
+power = 2.000
+crit_bonus = 0.0
+target_mode = 0
+sect_id = "taixu"
+sect_skill_key = "yijian_donglai"
+max_targets = 1
+tint = Color(0.72, 0.9, 1.0, 1)
+hit_particles = 24
+screen_shake = 6.0
+burst_scale = 1.0

@@ -618,11 +618,16 @@ func _build_skills_page(character: UnitStats) -> void:
 	var sect_id := GameRoot.sect_of(character)
 	if sect_id.is_empty():
 		_add_skills_header("门派技能")
-		_add_skills_note("还没有拜入门派 —— 去桃花村找五位掌门拜师，入门即学会本门 5 个技能。")
+		_add_skills_note("还没有拜入门派 —— 去桃花村找五位掌门拜师，入门即学会本门技能。")
 		# 面板默认看队长；队长没拜师时，提示"队里谁拜了师、用 ▶ 切过去"，否则玩家会以为没有升级入口
 		var hint := _party_member_with_sect()
 		if not hint.is_empty():
 			_add_skills_note(hint)
+		return
+
+	# 6 门结构（太虚剑宗）：一行一门，点开看法术。
+	if Global.sect_uses_gates(sect_id):
+		_build_gate_skills_page(character, sect_id)
 		return
 
 	var skills: Array = Global.sect_passives(sect_id) + Global.sect_actives(sect_id)
@@ -634,6 +639,161 @@ func _build_skills_page(character: UnitStats) -> void:
 	_add_skill_detail(skills[_selected_skill], character)
 	if not _skill_message.is_empty():
 		_add_skills_note(_skill_message)
+
+
+# ── 6 门结构（太虚剑宗）：6 行"门"，点开看法术 ──────────────────────────
+
+## 造 6 门技能页：一行一门，选中后下面列出这门下的 3—4 个法术。
+func _build_gate_skills_page(character: UnitStats, sect_id: String) -> void:
+	var gates: Array = Global.sect_gates(sect_id)
+	_selected_skill = clampi(_selected_skill, 0, maxi(0, gates.size() - 1))
+	_add_skills_header("%s · 门派技能" % Global.sect_name(sect_id))
+	stats_box.add_child(_make_gate_table_header())
+	for i in gates.size():
+		stats_box.add_child(_make_gate_table_row(i, gates[i], character, i == _selected_skill))
+	_add_gate_detail(gates[_selected_skill], character)
+	if not _skill_message.is_empty():
+		_add_skills_note(_skill_message)
+
+
+func _make_gate_table_header() -> Control:
+	var box := PanelContainer.new()
+	box.name = "GateTableHeader"
+	box.add_theme_stylebox_override("panel", _skill_header_style())
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	row.add_child(_make_table_cell("技能", 0, 15, Paper.SOFT_INK))
+	row.add_child(_make_table_cell("等级", SKILL_COL_LEVEL, 15, Paper.SOFT_INK))
+	row.add_child(_make_table_cell("被动", 0, 15, Paper.SOFT_INK))
+	row.add_child(_make_table_cell("法术", SKILL_COL_TARGET, 15, Paper.SOFT_INK))
+	row.add_child(_make_table_cell("消耗", SKILL_COL_COST, 15, Paper.SOFT_INK))
+	box.add_child(row)
+	return box
+
+
+func _make_gate_table_row(index: int, gate: Dictionary, character: UnitStats, selected: bool) -> Control:
+	var gate_id := String(gate["id"])
+	var level := GameRoot.sect_skill_level(character, gate_id)
+	var box := PanelContainer.new()
+	box.name = "GateRow_%s" % gate_id
+	box.mouse_filter = Control.MOUSE_FILTER_STOP
+	box.add_theme_stylebox_override("panel", _skill_row_style(selected, index))
+	box.gui_input.connect(_on_skill_row_input.bind(index))
+	box.tooltip_text = "点一下查看这门的法术"
+
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var name_color := Paper.VERMILION if selected else Paper.INK
+	row.add_child(_make_table_cell(String(gate["name"]), 0, 16, name_color))
+	row.add_child(_make_table_cell("%d/%d" % [level, Global.SECT_SKILL_MAX_LEVEL], SKILL_COL_LEVEL, 14))
+	row.add_child(_make_table_cell(_gate_stat_text(gate), 0, 13, Paper.SOFT_INK))
+	row.add_child(_make_table_cell("%d 个" % Global.sect_gate_spells(gate).size(), SKILL_COL_TARGET, 14))
+	row.add_child(_make_table_cell(_skill_cost_text(level), SKILL_COL_COST, 13))
+	box.add_child(row)
+	return box
+
+
+## 门被动的显示文本（"+0.4%/级"这类）。
+func _gate_stat_text(gate: Dictionary) -> String:
+	var per := float(gate.get("per_level", 0.0))
+	match String(gate.get("stat", "")):
+		"damage_pct": return "伤害 +%.1f%%/级" % per
+		"crit_rate": return "暴击 +%.1f%%/级" % per
+		"crit_damage_bonus": return "暴伤 +%.1f%%/级" % per
+		"hp_pct": return "气血 +%.1f%%/级" % per
+		"speed": return "速度 +%.1f/级" % per
+		"defense": return "防御 +%.1f/级" % per
+		"spell_damage": return "法伤 +%.1f/级" % per
+		"healing": return "治疗 +%.1f/级" % per
+		"seal_hit": return "封印命中 +%.1f%%/级" % per
+		_: return "—"
+
+
+## 选中门后的详情：风味文案 + 被动 + 法术列表（未解锁灰显）+ 升级按钮。
+func _add_gate_detail(gate: Dictionary, character: UnitStats) -> void:
+	var gate_id := String(gate["id"])
+	var level := GameRoot.sect_skill_level(character, gate_id)
+	var box := PanelContainer.new()
+	box.name = "GateDetail"
+	box.add_theme_stylebox_override("panel", _skill_detail_style())
+	var content := VBoxContainer.new()
+	content.add_theme_constant_override("separation", 6)
+	box.add_child(content)
+
+	var title := Label.new()
+	title.text = "%s　Lv.%d/%d　%s" % [gate["name"], level, Global.SECT_SKILL_MAX_LEVEL, _gate_stat_text(gate)]
+	title.add_theme_font_size_override("font_size", 16)
+	title.add_theme_color_override("font_color", Paper.tone(Paper.VERMILION))
+	content.add_child(title)
+
+	var lore := String(gate.get("lore", ""))
+	if not lore.is_empty():
+		var lore_label := Label.new()
+		lore_label.text = "【描述】" + lore
+		lore_label.add_theme_font_size_override("font_size", 14)
+		lore_label.add_theme_color_override("font_color", Paper.tone(Paper.SOFT_INK))
+		lore_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		content.add_child(lore_label)
+
+	var desc := Label.new()
+	desc.text = "【被动】" + String(gate["desc"])
+	desc.add_theme_font_size_override("font_size", 14)
+	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	content.add_child(desc)
+
+	var spells: Array = Global.sect_gate_spells(gate)
+	var unlocked_count := 0
+	for spell in spells:
+		var unlock := int(spell.get("unlock", 1))
+		if level >= unlock:
+			unlocked_count += 1
+	var head := Label.new()
+	head.text = "【法术】%d/%d 已解锁" % [unlocked_count, spells.size()]
+	head.add_theme_font_size_override("font_size", 14)
+	head.add_theme_color_override("font_color", Paper.tone(Paper.SOFT_INK))
+	content.add_child(head)
+	for spell in spells:
+		var unlock := int(spell.get("unlock", 1))
+		var unlocked := level >= unlock
+		var line := Label.new()
+		line.text = "%s　%s —— %s" % ["Lv.%d" % unlock, spell["name"], spell["desc"]]
+		line.add_theme_font_size_override("font_size", 13)
+		line.add_theme_color_override("font_color", Paper.tone(Paper.INK if unlocked else Paper.SOFT_INK))
+		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		content.add_child(line)
+
+	var why := GameRoot.sect_skill_upgrade_why(character, gate_id)
+	var cond := Label.new()
+	if level >= Global.SECT_SKILL_MAX_LEVEL:
+		cond.text = "【条件】已满级"
+		cond.add_theme_color_override("font_color", Paper.tone(Paper.VERMILION))
+	else:
+		var cost := GameRoot.sect_skill_upgrade_cost(level)
+		cond.text = "【条件】经验 %d · 金币 %d%s" % [int(cost["exp"]), int(cost["coins"]),
+				"" if why.is_empty() else "　（%s）" % why]
+		cond.add_theme_color_override("font_color", Paper.tone(Paper.SOFT_INK if why.is_empty() else Paper.VERMILION))
+	cond.add_theme_font_size_override("font_size", 13)
+	content.add_child(cond)
+
+	var owned := Label.new()
+	owned.text = "【拥有】经验 %s · 金币 %s" % [
+			Global.format_stat(GameRoot.exp_of(character)), Global.format_stat(Global.coins)]
+	owned.add_theme_font_size_override("font_size", 13)
+	owned.add_theme_color_override("font_color", Paper.tone(Paper.SOFT_INK))
+	content.add_child(owned)
+
+	var buttons := HBoxContainer.new()
+	buttons.alignment = BoxContainer.ALIGNMENT_END
+	buttons.add_theme_constant_override("separation", 8)
+	var up := _make_upgrade_button("升级", gate_id, String(gate["name"]), 1, character)
+	var up10 := _make_upgrade_button("升级10次", gate_id, String(gate["name"]), 10, character)
+	up.custom_minimum_size = Vector2(96, 30)
+	up10.custom_minimum_size = Vector2(96, 30)
+	buttons.add_child(up)
+	buttons.add_child(up10)
+	content.add_child(buttons)
+	stats_box.add_child(box)
 
 
 ## 造「其他技能」页：`UnitStats.skills` 里配置的 SkillData（不属于门派技能）。

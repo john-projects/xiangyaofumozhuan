@@ -215,6 +215,8 @@ var _last_result := ""
 var _last_enemy_count := 0
 ## 每图离开时的归一化位置（map_id → Vector2）；show_map(restore_position=true) 时赋给 spawn_override。
 var _map_positions: Dictionary = {}
+## 离开地图进战斗时的整队脚点和跟随轨迹，结算回图时消费一次。
+var _battle_formation: Dictionary = {}
 
 
 ## 生命周期：黑幕拉满 → 设初始地图 → await show_title()（之后流程由信号驱动）。
@@ -582,6 +584,7 @@ func start_new_game() -> void:
 	party.clear()
 	deployed.clear()
 	_map_positions.clear()
+	_battle_formation = {}
 	_last_result = ""
 	current_map_id = _first_map_id()
 	Global.coins = starting_coins
@@ -726,8 +729,12 @@ func show_map(result_text := "", from_map_id := "", restore_position := false) -
 	# 这张图配了专用场景就用它（继承自 world_map.tscn），否则用通用的
 	var packed: PackedScene = map.scene if map.scene != null else WORLD_MAP_SCENE
 	var world := packed.instantiate() as WorldMap
-	if restore_position and _map_positions.has(map.id):
-		world.spawn_override = _map_positions[map.id]     # 打完战斗回到原地
+	if restore_position:
+		if _map_positions.has(map.id):
+			world.spawn_override = _map_positions[map.id]
+		world.formation_override = _battle_formation
+		_battle_formation = {}
+		world.ready.connect(world.set_process.bind(false), CONNECT_ONE_SHOT)
 	world.auto_cast_plan = auto_cast_plan
 	world.deployed = deployed      # 上阵名单（引用语义；队伍管理面板要按它显示"上阵/下阵"）
 	world.setup(map, party, result_text, _map_names(), from_map_id)
@@ -747,6 +754,8 @@ func show_map(result_text := "", from_map_id := "", restore_position := false) -
 	world.party_remove_requested.connect(_on_party_remove_requested)
 	world.party_lead_requested.connect(_on_party_lead_requested)
 	await _swap(world, world_root)
+	if restore_position and is_instance_valid(world):
+		world.set_process(true)
 
 
 ## 先记住原图位置，再改 id、启动换图并通知 map_changed。
@@ -798,7 +807,6 @@ func enter_battle(from_patrol := false) -> void:
 		push_warning("GameRoot: 没有上阵的队员（去队伍管理里上阵，或先招募队友）")
 		show_map()
 		return
-	_remember_position()                    # 打完回来还站在这儿
 	var enemies := _make_enemy_team()
 	if enemies.is_empty():
 		push_warning("GameRoot: 敌人池是空的 —— 给地图资源或 GameRoot.enemy_pool 填敌人")
@@ -808,6 +816,12 @@ func enter_battle(from_patrol := false) -> void:
 	# 战斗背景 = 当前地图的截图（隐藏 NPC/玩家/UI 后拍，Battle 里再压一层暗色蒙层）。
 	# 必须在 _swap 淡出之前拍：那时地图还是可见的、fade 还是透明的。
 	in_battle = true
+	var world := _current_world_map()
+	_battle_formation = {}
+	if world != null:
+		_remember_position()
+		_battle_formation = world.capture_party_formation()
+		world.set_process(false)
 	var backdrop := await _capture_battle_backdrop()
 
 	var battle := BATTLE_SCENE.instantiate() as Battle
@@ -816,6 +830,7 @@ func enter_battle(from_patrol := false) -> void:
 	battle.set_backdrop(backdrop)           # 也必须早于 add_child（_ready 里就要用）
 	await _swap(battle, world_root)
 	if not is_instance_valid(battle) or battle.is_queued_for_deletion():
+		_battle_formation = {}
 		in_battle = false
 		return
 	# 自动施法只看全局开关：巡逻中就带施法计划（from_patrol 也兼容）
@@ -1460,12 +1475,17 @@ static func join_sect(character: UnitStats, sect_id: String) -> String:
 		return why
 	var key := character_key(character)
 	Global.sect_by_character[key] = sect_id
-	# 拜入门派 = 立刻学会本门 2 被动 + 3 主动（每个都是 1 级）
+	# 拜入门派 = 立刻学会本门技能（每个都是 1 级）。
+	# 6 门结构：学 6 门；旧结构：学 2 被动 + 3 主动。
 	var levels := {}
-	for skill in Global.sect_passives(sect_id):
-		levels[String(skill["id"])] = 1
-	for skill in Global.sect_actives(sect_id):
-		levels[String(skill["id"])] = 1
+	if Global.sect_uses_gates(sect_id):
+		for gate in Global.sect_gates(sect_id):
+			levels[String(gate["id"])] = 1
+	else:
+		for skill in Global.sect_passives(sect_id):
+			levels[String(skill["id"])] = 1
+		for skill in Global.sect_actives(sect_id):
+			levels[String(skill["id"])] = 1
 	Global.sect_skill_levels_by_character[key] = levels
 	return ""
 
@@ -1474,6 +1494,9 @@ static func join_sect(character: UnitStats, sect_id: String) -> String:
 static func sect_skill_level(character: UnitStats, skill_id := "") -> int:
 	if character == null:
 		return 0
+	var sect_id := sect_of(character)
+	if not sect_id.is_empty():
+		_migrate_gate_levels(character, sect_id)
 	var table: Dictionary = Global.sect_skill_levels_by_character.get(character_key(character), {})
 	if skill_id.is_empty():
 		# 不指定技能 → 返回"最低的那个"（给"这个人门派技能多少级"这类笼统文案用）
@@ -1484,6 +1507,39 @@ static func sect_skill_level(character: UnitStats, skill_id := "") -> int:
 			lowest = mini(lowest, int(value))
 		return lowest
 	return int(table.get(skill_id, 0))
+
+
+## 旧"5 技能"存档 → 6 门结构的一次性迁移（只处理太虚；其它门派仍是旧结构，直接跳过）。
+## 多个旧技能并入同一门时取最高等级；没有任何来源的门补 1 级（拜师时就该学会）。
+const TAIXU_GATE_MIGRATION := {
+	"taixu_jiandian": "taixu_yujian",
+	"taixu_shenjian": "taixu_yujian",
+	"jianxin_tongming": "taixu_jianzhen",
+	"sanchi_qingfeng": "taixu_jianzhen",
+	"renjian_heyi": "taixu_jianyi",
+}
+
+
+static func _migrate_gate_levels(character: UnitStats, sect_id: String) -> void:
+	if not Global.sect_uses_gates(sect_id):
+		return
+	var key := character_key(character)
+	var table: Dictionary = Global.sect_skill_levels_by_character.get(key, {})
+	var changed := false
+	for old_id in TAIXU_GATE_MIGRATION:
+		if not table.has(old_id):
+			continue
+		var gate_id := String(TAIXU_GATE_MIGRATION[old_id])
+		table[gate_id] = maxi(int(table.get(gate_id, 0)), int(table[old_id]))
+		table.erase(old_id)
+		changed = true
+	if not changed:
+		return
+	for gate in Global.sect_gates(sect_id):
+		var gate_id := String(gate["id"])
+		if not table.has(gate_id):
+			table[gate_id] = 1
+	Global.sect_skill_levels_by_character[key] = table
 
 
 ## 本门全部技能等级表的副本（无门派返回空字典）。
@@ -1577,6 +1633,10 @@ static func sect_skill_summary(character: UnitStats) -> String:
 	if sect_id.is_empty():
 		return "门派技能：拜入门派后自动学习"
 	var parts: Array[String] = []
+	if Global.sect_uses_gates(sect_id):
+		for gate in Global.sect_gates(sect_id):
+			parts.append("%s Lv.%d" % [gate["name"], sect_skill_level(character, String(gate["id"]))])
+		return "门派技能：%s" % " · ".join(parts)
 	for skill in Global.sect_passives(sect_id) + Global.sect_actives(sect_id):
 		parts.append("%s Lv.%d" % [skill["name"], sect_skill_level(character, String(skill["id"]))])
 	return "门派技能：%s" % " · ".join(parts)
@@ -1588,6 +1648,16 @@ static func sect_skill_details(character: UnitStats) -> String:
 	if sect_id.is_empty():
 		return "还没有门派 —— 去桃花村找五位掌门拜师。"
 	var lines: Array[String] = []
+	if Global.sect_uses_gates(sect_id):
+		for gate in Global.sect_gates(sect_id):
+			var level := sect_skill_level(character, String(gate["id"]))
+			lines.append("【%s】Lv.%d\n%s" % [gate["name"], level, gate["desc"]])
+			for spell in Global.sect_gate_spells(gate):
+				var unlocked := level >= int(spell.get("unlock", 1))
+				lines.append("　%s %s —— %s" % [
+						"✓" if unlocked else "（Lv.%d 解锁）" % int(spell["unlock"]),
+						spell["name"], spell["desc"]])
+		return "\n".join(lines)
 	for skill in Global.sect_passives(sect_id):
 		var level := sect_skill_level(character, String(skill["id"]))
 		lines.append("【被动】%s Lv.%d\n%s" % [skill["name"], level, skill["desc"]])
@@ -1607,8 +1677,12 @@ func _on_join_sect_requested(character: UnitStats, sect_id: String) -> void:
 	var message := why
 	if message.is_empty():
 		var lines: Array[String] = ["%s拜入%s！" % [character.name, Global.sect_name(sect_id)]]
-		for skill in Global.sect_passives(sect_id) + Global.sect_actives(sect_id):
-			lines.append("学会 %s（Lv.%d）" % [skill["name"], sect_skill_level(character, String(skill["id"]))])
+		if Global.sect_uses_gates(sect_id):
+			for gate in Global.sect_gates(sect_id):
+				lines.append("学会 %s（Lv.%d）" % [gate["name"], sect_skill_level(character, String(gate["id"]))])
+		else:
+			for skill in Global.sect_passives(sect_id) + Global.sect_actives(sect_id):
+				lines.append("学会 %s（Lv.%d）" % [skill["name"], sect_skill_level(character, String(skill["id"]))])
 		message = "\n".join(lines)
 	if world != null:
 		world.notify_sect_changed(message)
@@ -1674,11 +1748,51 @@ static func player_skills(source: UnitStats) -> Array[SkillData]:
 		return source.skills
 	var merged: Array[SkillData] = []
 	merged.assign(source.skills)
+	# 6 门结构：按门等级展开"已解锁法术"。
+	if Global.sect_uses_gates(sect_id):
+		for gate in Global.sect_gates(sect_id):
+			var level := sect_skill_level(source, String(gate["id"]))
+			for spell in Global.sect_gate_spells(gate):
+				if level < int(spell.get("unlock", 1)):
+					continue
+				var baked := _bake_gate_spell(sect_id, spell, level)
+				if baked != null:
+					merged.append(baked)
+		return merged
 	for entry in Global.sect_actives(sect_id):
 		var baked := _bake_sect_skill(entry, sect_skill_level(source, String(entry["id"])))
 		if baked != null:
 			merged.append(baked)
 	return merged
+
+
+## 6 门结构：按门等级烤一份法术副本。
+## 参数 spell：Global.sect_gates() 里的一项法术定义；level：所属门的等级。
+static func _bake_gate_spell(sect_id: String, spell: Dictionary, level: int) -> SkillData:
+	if level <= 0:
+		return null
+	var resource := Global.sect_spell_resource(sect_id, String(spell["id"]))
+	if resource == null:
+		push_warning("门派法术缺资源：%s/%s" % [sect_id, spell["id"]])
+		return null
+	var baked := resource.duplicate() as SkillData
+	baked.set_meta("level", level)
+	# 目标数：targets 阈值 / targets_all（-1）。群体按每多一个目标 -12% 衰减。
+	var targets := Global.sect_skill_targets(spell, level)
+	var is_all := targets < 0
+	baked.max_targets = targets if targets > 0 else 1
+	var n := 5 if is_all else baked.max_targets
+	var decay := SKILL_AOE_DECAY_STEP(n)
+	if baked.hits > 1 and not baked.hit_power.is_empty():
+		pass
+	elif baked.fixed_damage:
+		baked.flat_damage = (baked.flat_damage + baked.flat_per_level * float(level - 1)) * decay
+	elif baked.power > 0.0:
+		baked.power = baked.power * decay
+	# 增益数值按门等级成长（1 级基线 + 每级增量）
+	if not baked.buff_stat.is_empty():
+		baked.buff_value = baked.buff_value + baked.buff_per_level * float(level - 1)
+	return baked
 
 
 ## 按技能等级烤一份门派主动技能副本（.tres 只存 1 级基线）。
@@ -1724,6 +1838,14 @@ static func attach_enemy_sect_skills(copy: UnitStats, sect_id: String, level: in
 		return
 	var merged: Array[SkillData] = []
 	merged.assign(copy.skills)
+	if Global.sect_uses_gates(sect_id):
+		for gate in Global.sect_gates(sect_id):
+			for spell in Global.sect_gate_spells(gate):
+				var baked := _bake_gate_spell(sect_id, spell, level)
+				if baked != null:
+					merged.append(baked)
+		copy.skills = merged
+		return
 	for entry in Global.sect_actives(sect_id):
 		var baked := _bake_sect_skill(entry, level)
 		if baked != null:
@@ -1736,30 +1858,41 @@ static func _apply_sect_passives(copy: UnitStats, source: UnitStats) -> void:
 	var sect_id := sect_of(source)
 	if sect_id.is_empty():
 		return
+	# 6 门结构：每门一条被动。
+	if Global.sect_uses_gates(sect_id):
+		for gate in Global.sect_gates(sect_id):
+			var level := sect_skill_level(source, String(gate["id"]))
+			if level > 0:
+				_apply_one_passive(copy, gate, level)
+		return
 	for skill in Global.sect_passives(sect_id):
 		var level := sect_skill_level(source, String(skill["id"]))
-		if level <= 0:
-			continue
-		var amount := float(skill.get("per_level", 0.0)) * level
-		match String(skill.get("stat", "")):
-			"damage_pct":
-				copy.damage *= 1.0 + amount / 100.0
-			"hp_pct":
-				copy.health *= 1.0 + amount / 100.0
-			"crit_rate":
-				copy.crit_rate += amount
-			"crit_damage_bonus":
-				copy.crit_damage_bonus += amount
-			"speed":
-				copy.speed += amount
-			"defense":
-				copy.defense += amount
-			"spell_damage":
-				copy.spell_damage += amount
-			"healing":
-				copy.healing += amount
-			"seal_hit":
-				copy.seal_hit += amount
+		if level > 0:
+			_apply_one_passive(copy, skill, level)
+
+
+## 把一条被动（stat / per_level）按等级叠到副本；旧被动和门被动共用。
+static func _apply_one_passive(copy: UnitStats, skill: Dictionary, level: int) -> void:
+	var amount := float(skill.get("per_level", 0.0)) * level
+	match String(skill.get("stat", "")):
+		"damage_pct":
+			copy.damage *= 1.0 + amount / 100.0
+		"hp_pct":
+			copy.health *= 1.0 + amount / 100.0
+		"crit_rate":
+			copy.crit_rate += amount
+		"crit_damage_bonus":
+			copy.crit_damage_bonus += amount
+		"speed":
+			copy.speed += amount
+		"defense":
+			copy.defense += amount
+		"spell_damage":
+			copy.spell_damage += amount
+		"healing":
+			copy.healing += amount
+		"seal_hit":
+			copy.seal_hit += amount
 
 
 ## 按当前地图难度生成敌方队伍；池子为空返回空数组（调用方中止）。

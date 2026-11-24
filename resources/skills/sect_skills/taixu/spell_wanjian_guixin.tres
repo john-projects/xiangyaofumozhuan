@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" uid="uid://sbgbq3puamij" path="res://resources/skills/skill_data.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+id = "wanjian_guixin"
+display_name = "万剑归心"
+description = "对单个目标造成 3.2 倍伤害。"
+mana_cost = 12.0
+power = 3.200
+crit_bonus = 0.0
+target_mode = 0
+sect_id = "taixu"
+sect_skill_key = "wanjian_guixin"
+max_targets = 1
+cooldown = 2
+tint = Color(0.8, 0.9, 1.0, 1)
+hit_particles = 24
+screen_shake = 9.0
+burst_scale = 1.0

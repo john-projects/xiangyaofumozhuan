@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" uid="uid://sbgbq3puamij" path="res://resources/skills/skill_data.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+id = "jian_ershisan"
+display_name = "剑二十三"
+description = "对单个目标造成 5.0 倍伤害；目标气血低于 50% 时伤害翻倍。冷却 4 回合。"
+mana_cost = 20.0
+power = 5.000
+crit_bonus = 0.0
+target_mode = 0
+sect_id = "taixu"
+sect_skill_key = "jian_ershisan"
+max_targets = 1
+cooldown = 4
+execute_threshold = 0.50
+execute_bonus = 1.00
+tint = Color(1.0, 0.5, 0.2, 1)
+hit_particles = 24
+screen_shake = 12.0
+burst_scale = 1.3

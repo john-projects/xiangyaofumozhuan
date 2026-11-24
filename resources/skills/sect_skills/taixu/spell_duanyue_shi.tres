@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" uid="uid://sbgbq3puamij" path="res://resources/skills/skill_data.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+id = "duanyue_shi"
+display_name = "断岳式"
+description = "对单个目标造成 2.8 倍伤害；目标气血低于 30% 时伤害 +50%。"
+mana_cost = 10.0
+power = 2.800
+crit_bonus = 0.0
+target_mode = 0
+sect_id = "taixu"
+sect_skill_key = "duanyue_shi"
+max_targets = 1
+cooldown = 1
+execute_threshold = 0.30
+execute_bonus = 0.50
+tint = Color(1.0, 0.62, 0.35, 1)
+hit_particles = 24
+screen_shake = 9.0
+burst_scale = 1.0

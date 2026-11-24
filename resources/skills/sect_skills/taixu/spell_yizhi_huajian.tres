@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" uid="uid://sbgbq3puamij" path="res://resources/skills/skill_data.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+id = "yizhi_huajian"
+display_name = "以指画剑"
+description = "3 回合内伤害 +15%。"
+mana_cost = 6.0
+crit_bonus = 0.0
+target_mode = 2
+sect_id = "taixu"
+sect_skill_key = "yizhi_huajian"
+max_targets = 1
+buff_stat = "damage_pct"
+buff_value = 15.0
+buff_turns = 3
+tint = Color(0.8, 0.88, 1.0, 1)
+hit_particles = 24
+screen_shake = 6.0
+burst_scale = 1.0

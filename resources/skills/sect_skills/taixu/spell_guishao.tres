@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" uid="uid://sbgbq3puamij" path="res://resources/skills/skill_data.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+id = "guishao"
+display_name = "归鞘"
+description = "回复自身气血。"
+mana_cost = 10.0
+crit_bonus = 0.0
+target_mode = 2
+sect_id = "taixu"
+sect_skill_key = "guishao"
+max_targets = 1
+cooldown = 2
+heal_power = 5.00
+tint = Color(0.6, 0.95, 0.7, 1)
+hit_particles = 24
+screen_shake = 6.0
+burst_scale = 1.0

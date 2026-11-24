@@ -110,11 +110,13 @@ layout_mode = 2
 theme_override_font_sizes/font_size = 22
 text = "逃跑"
 
-[node name="SkillButtons" type="VBoxContainer" parent="VBox"]
+[node name="SkillButtons" type="GridContainer" parent="VBox"]
 unique_name_in_owner = true
 visible = false
 layout_mode = 2
-theme_override_constants/separation = 10
+columns = 2
+theme_override_constants/h_separation = 10
+theme_override_constants/v_separation = 8
 
 [node name="BackButton" type="Button" parent="VBox"]
 alignment = 0

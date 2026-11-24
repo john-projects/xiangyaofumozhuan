@@ -8,6 +8,7 @@
 [ext_resource type="Resource" path="res://resources/units/enemies/虾精.tres" id="e1"]
 [ext_resource type="Resource" path="res://resources/units/enemies/蟹怪.tres" id="e2"]
 [ext_resource type="Resource" path="res://resources/units/enemies/八爪鱼.tres" id="e3"]
+[ext_resource type="Script" path="res://resources/maps/map_prop.gd" id="map_prop"]
 
 [sub_resource type="Resource" id="Resource_portal_back"]
 script = ExtResource("p_portal")
@@ -17,12 +18,27 @@ target_map_id = "taohuatan"
 label = "返回桃花滩"
 radius = 105.0
 
+[sub_resource type="Resource" id="Resource_cave_rope"]
+script = ExtResource("map_prop")
+resource_name = "洞窟下层栈道绳栏"
+position = Vector2(0.475000, 0.701333)
+map_cutouts = Array[PackedVector2Array]([PackedVector2Array(1092, 1454, 1100, 1451, 1109, 1457, 1109, 1491, 1103, 1500, 1092, 1494),
+PackedVector2Array(1141, 1439, 1150, 1439, 1156, 1448, 1156, 1477, 1150, 1489, 1141, 1483),
+PackedVector2Array(1184, 1445, 1196, 1445, 1202, 1451, 1202, 1483, 1193, 1491, 1184, 1486),
+PackedVector2Array(1257, 1468, 1268, 1465, 1274, 1471, 1271, 1506, 1263, 1515, 1254, 1506),
+PackedVector2Array(1326, 1489, 1338, 1489, 1344, 1494, 1341, 1529, 1332, 1538, 1323, 1532),
+PackedVector2Array(1106, 1468, 1121, 1471, 1132, 1468, 1141, 1460, 1144, 1465, 1132, 1476, 1121, 1480, 1106, 1477),
+PackedVector2Array(1202, 1465, 1219, 1477, 1234, 1481, 1257, 1474, 1257, 1480, 1234, 1489, 1216, 1483, 1199, 1471),
+PackedVector2Array(1274, 1483, 1289, 1491, 1309, 1500, 1326, 1500, 1326, 1506, 1306, 1506, 1286, 1497, 1271, 1489),
+PackedVector2Array(1341, 1503, 1361, 1518, 1381, 1526, 1405, 1532, 1419, 1529, 1419, 1535, 1402, 1538, 1378, 1532, 1358, 1523, 1338, 1509)])
+
 [resource]
 script = ExtResource("1_mapdata")
 id = "taohuatandongku"
 display_name = "桃花滩洞窟"
 texture = ExtResource("2_texture")
 walk_mask = ExtResource("walk_mask")
+props = Array[ExtResource("map_prop")]([SubResource("Resource_cave_rope")])
 map_scale = 1.0
 unit_height = 160.0
 spawn_point = Vector2(0.569, 0.805)
