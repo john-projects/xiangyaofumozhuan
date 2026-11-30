@@ -30,9 +30,15 @@ enum Race {
 @export var name: String
 ## 单位类型（PLAYER / ENEMY）。默认是枚举第 0 项 PLAYER —— ⚠ 新建敌人 .tres 忘了改，它会以"我方"身份进战斗。
 @export var type: UnitType
-## 精英标记：精英怪在 GameRoot._make_enemy_team() 里单独掷骰，
-## 一场战斗**最多出现一只**（普通怪则有多个坑位各自随机）。
+## 旧「精英」标记：现在由稀有度系统在生成头领时置 true，方便 UI/旧逻辑识别；
+## 敌人池的分池不再看它，改看 is_rare。
 @export var is_elite := false
+## 稀有怪物标记：True = 这只怪属于「稀有池」，战斗里有 10% 概率被抽成稀有怪物。
+## 普通怪（False）进普通池。头领是生成时掷骰升级的，不是资源里的固定属性。
+@export var is_rare := false
+## 掉落概率（0~1，每只怪独立掷一次）；-1 = 用 GameRoot.drop_chance 的全局默认。
+## 普通怪和精英怪可以分别配，比如小怪 0.2、精英 0.8。
+@export_range(-1.0, 1.0) var drop_chance := -1.0
 ## 种族（玩家用来分门派；敌人用来选属性系数表）。默认 HUMAN。
 @export var race: Race
 

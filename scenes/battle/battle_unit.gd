@@ -146,6 +146,8 @@ var defending := false
 ## skill_id -> 剩余冷却回合数（用 id 字符串做键：Resource 作键按引用比较，同技能不同实例会分家）。
 ## 值减到 <=0 时 tick_cooldowns() 直接删键，所以 has() 即代表"冷却中"。
 var cooldowns: Dictionary[String, int] = {}
+var sect_cooldown_refunds: Dictionary[String, bool] = {}
+var _sect_status_view: Node2D
 ## 本场可用技能，由 Battle 注入（优先 UnitStats.skills，否则 default_skills）。
 ## 可能是 UnitStats.skills 那个数组本身（非拷贝），只读不改。
 var available_skills: Array[SkillData] = []
@@ -200,6 +202,8 @@ func _ready() -> void:
 	_ignore_mouse(health_bar)
 	_ignore_mouse(mana_bar)
 	_ignore_mouse(name_label)
+	_sect_status_view = preload("res://scenes/effects/sect/sect_status_view.gd").new()
+	add_child(_sect_status_view)
 
 
 ## 造脚下的高亮光环：两圈 Line2D（外圈粗而淡 = 柔光，内圈细而实 = 亮边）。
@@ -396,7 +400,8 @@ func body_center() -> Vector2:
 ## 普攻伤害：返回 maxf(1.0, stats.damage)（1 点下限，防"打不动"死局）。纯函数，不碰随机数。
 ## 现状没有攻防差/随机浮动/等级修正；想做浮动就改成 stats.damage * randf_range(0.9, 1.1)。
 func roll_damage() -> float:
-	return maxf(1.0, stats.damage)
+	return maxf(1.0, stats.damage * (1.0 + (status_value("damage_pct")
+			+ status_value("physical_damage_pct")) / 100.0))
 
 
 ## 是否暴击。crit_bonus 为技能加成（普攻用默认 0.0）。副作用：**推进全局随机数序列**。
@@ -448,12 +453,16 @@ const DAMAGE_CAP := 0.95
 ## **只用于伤害统计**（Battle 传进来），不影响任何数值。
 ## 副作用：改 hp、_refresh_hp()、emit damaged；归零调 _die()。已死单位直接 return 0（防鞭尸/重复 _die()）。
 func take_damage(amount: float, magic := false, source_name := "",
-		source_kind := "other", source_label := "") -> float:
+		source_kind := "other", source_label := "", ignore_defense := 0.0) -> float:
 	if not alive:
 		return 0.0
 	var guard := float(stats.spell_defense) if magic else float(stats.defense)
 	# 状态里的防御加成/减益（可为负）；至少 0，避免负防御把伤害抬得离谱。
-	guard = maxf(0.0, guard + status_value("defense"))
+	guard = maxf(0.0, guard + status_value("spell_defense" if magic else "defense"))
+	# 无视防御：技能自带的穿透 + 施法者身上的「剑意」等状态。
+	guard *= 1.0 - clampf(ignore_defense, 0.0, 1.0)
+	# 星蚀印记：每层降 5% 双防，最多 3 层。
+	guard *= 1.0 - minf(0.15, star_mark_stacks() * 0.05)
 	# ① 攻防差
 	var final := amount - guard
 	# ② 浮动
@@ -466,6 +475,14 @@ func take_damage(amount: float, magic := false, source_name := "",
 	# ⑤ 防御姿态
 	if defending:
 		final = maxf(1.0, final * 0.5)
+	# ⑥ 护盾：先吃伤害，再扣血。
+	var shield := status_value("shield")
+	if shield > 0.0:
+		var absorbed := minf(shield, final)
+		final -= absorbed
+		_consume_status_value("shield", absorbed)
+	# ⑦ 免死（青木生机）：致命伤害压到 1 点，消耗一层 death_save。
+	final = _apply_death_save(final)
 	hp = maxf(0.0, hp - final)
 	_refresh_hp()
 	# 先报账再判死：统计面板要记这一下（_die() 只改表现，不影响这份数据）。
@@ -483,7 +500,7 @@ func take_direct_damage(amount: float, source_name := "",
 		source_kind := "other", source_label := "") -> float:
 	if not alive or amount <= 0.0:
 		return 0.0
-	var final := minf(hp, amount)
+	var final := _apply_death_save(minf(hp, amount))
 	hp = maxf(0.0, hp - final)
 	_refresh_hp()
 	damaged.emit(self, final, source_name, source_kind, source_label)
@@ -492,13 +509,32 @@ func take_direct_damage(amount: float, source_name := "",
 	return final
 
 
+func _apply_death_save(amount: float) -> float:
+	if amount < hp or not has_status("death_save"):
+		return amount
+	var source := status_skill_id("death_save")
+	clear_status("death_save")
+	if source == "qingmu_shengji":
+		emit_sect_effect(SectVisuals.DEATH_SAVE)
+	return maxf(0.0, hp - 1.0)
+
+
 ## 回血（持续回血 hot 与万药谷治疗技能都走这里）。用 minf(max_hp, ...) 夹上限；死人不能靠回血复活。
 ## 返回值：**实际**回复量（满血时为 0），统计面板只认真实治疗量。
 ## 参数 source_name / source_kind / source_label：治疗者、来源大类、技能名，只用于伤害统计。
 ## 传 0 或负数直接返回 0（以前负数会被当成扣血且不触发 _die()，现在挡掉了）。
-func heal(amount: float, source_name := "", source_kind := "other", source_label := "") -> float:
-	if not alive or amount <= 0.0:
+func heal(amount: float, source_name := "", source_kind := "other", source_label := "",
+		from_other := true) -> float:
+	if not alive or amount <= 0.0 or hp >= max_hp:
 		return 0.0
+	if from_other and has_status("no_heal"):
+		if status_skill_id("no_heal") == "tianmo_jiangshi":
+			emit_sect_effect(SectVisuals.DEMON_IMMUNITY, &"heal_blocked")
+		return 0.0
+	if has_status("heal_block"):
+		if status_skill_id("heal_block") == "duanhun_xingyin" and amount * 0.5 < max_hp - hp:
+			emit_sect_effect(SectVisuals.SOUL_DENIAL, &"compress")
+		amount *= 0.5
 	var before := hp
 	hp = minf(max_hp, hp + amount)
 	_refresh_hp()
@@ -529,6 +565,7 @@ func _refresh_mana() -> void:
 ## 重要：**不 queue_free()**——Battle 的列表/顺序条/跨 await 引用还指着它，统一由 _clear_units() 释放。
 func _die() -> void:
 	alive = false
+	_sync_sect_statuses()
 	defending = false
 	set_selected(false)
 	set_targetable(false)
@@ -548,6 +585,7 @@ func _die() -> void:
 	# 统一交给战斗结束时的 _clear_units() 释放。
 	var fade_time := DEATH_FADE_PLAYER if is_player else DEATH_FADE_ENEMY
 	var tween := create_tween()
+	_death_tween = tween
 	tween.tween_property(self, "modulate:a", 0.0, fade_time)
 	tween.tween_callback(func() -> void: visible = false)
 	# 注意：died 立刻发 —— 顺序条/判定要马上把这个人当死人看，动画只是表现。
@@ -592,6 +630,43 @@ func spend_mana(amount: float) -> void:
 	_refresh_mana()
 
 
+## 技能消耗自身气血（横扫千军）：至少留 1 点，不会把自己耗死。
+func pay_hp_cost(pct: float) -> void:
+	if pct <= 0.0 or not alive:
+		return
+	hp = maxf(1.0, hp - max_hp * clampf(pct, 0.0, 1.0))
+	_refresh_hp()
+
+
+## 吸蓝（化毒归元）：最多吸走 amount，返回实际吸到的量。
+func drain_mana(amount: float) -> float:
+	if not alive or amount <= 0.0:
+		return 0.0
+	var drained := minf(mp, amount)
+	mp -= drained
+	_refresh_mana()
+	return drained
+
+
+## 复活：把倒地单位拉起来，恢复 hp_pct 比例气血，并还原死亡时的淡出/隐藏。
+func revive(hp_pct := 0.3) -> bool:
+	if alive or has_status("no_revive"):
+		return false
+	if _death_tween != null and _death_tween.is_valid():
+		_death_tween.kill()
+	alive = true
+	hp = clampf(max_hp * hp_pct, 1.0, max_hp)
+	visible = true
+	modulate = Color(1, 1, 1, 1)
+	name_label.modulate = Color(1, 1, 1, 1)
+	click_area.input_pickable = true
+	set_selected(false)
+	set_targetable(true)
+	_refresh_hp()
+	_sync_sect_statuses()
+	return true
+
+
 ## 让技能进冷却：cooldowns[id] = maxi(剩余, skill.cooldown)（取大值）。
 ## 取 max 而不是直接赋值：防止同一回合内把别人加的长冷却改短；重复施放同一技能也不会叠加。
 ## 副作用：**额外 emit mp_changed**——蓝没变但冷却变了，借这个信号让菜单刷新"冷却 N"文字。
@@ -626,16 +701,17 @@ func skill_damage(skill: SkillData, hit := 0) -> float:
 	if skill == null:
 		return roll_damage()
 	# 固定伤害（缥缈剑指 / 药雾弥漫）：吃固定值，不随攻击力/法伤成长。
-	var raw := stats.damage
-	if skill.damage_type == SkillData.DamageType.MAGIC:
-		raw = stats.spell_damage
+	var magic := skill.damage_type == SkillData.DamageType.MAGIC
+	var raw := stats.spell_damage if magic else stats.damage
 	var power := skill.power
 	if hit >= 0 and hit < skill.hit_power.size():
 		power = skill.hit_power[hit]
 	var base := skill.flat_damage if skill.fixed_damage else power * raw
 	base = maxf(1.0, base)
-	base *= 1.0 + (status_value("damage_pct") + status_value("damage_spell")) / 100.0
-	base += status_value("spell_damage")
+	var bonus := status_value("damage_spell" if magic else "physical_damage_pct")
+	base *= 1.0 + (status_value("damage_pct") + bonus) / 100.0
+	if magic:
+		base += status_value("spell_damage")
 	return base
 
 
@@ -653,17 +729,44 @@ func crit_multiplier() -> float:
 #   · 持续伤害：dot（per_turn 是每回合伤害）；
 #     hot / dot 的 source + label 是"谁施加的、用的是什么"，回合开始结算时要记到统计面板上。
 var statuses: Array[Dictionary] = []
+const SectVisuals := preload("res://scenes/effects/sect/sect_visuals.gd")
+
+signal sect_effect_requested(unit: BattleUnit, key: String, clip: StringName)
+
+
+func emit_sect_effect(key: String, clip: StringName = &"default") -> void:
+	sect_effect_requested.emit(self, key, clip)
+
+
+func status_skill_id(stat: String) -> String:
+	for status in statuses:
+		if status["stat"] == stat:
+			return String(status.get("skill_id", ""))
+	return ""
+
+
+func has_status_from(stat: String, skill_id: String) -> bool:
+	for status in statuses:
+		if status["stat"] == stat and status.get("skill_id", "") == skill_id:
+			return true
+	return false
+
+
+func _sync_sect_statuses() -> void:
+	if _sect_status_view != null:
+		_sect_status_view.sync(statuses, alive, star_mark_stacks(), name_label.position.y)
+		sprite.self_modulate.a = 0.62 if alive and has_status_from("magic_evade", "jinghua_shuiyue") else 1.0
 
 
 ## 加一条状态（同种会合并：数值/每回合回复相加，回合取更长的那个）。
 ## 参数 source_name / label：施加者名字 + 具体名字（技能名）。只有持续回血（hot）和
 ## 持续伤害（dot）真的用得上 —— 每回合结算时要把这份量记到当初施加它的人头上（人死了也能记，因为只存名字）。
 func add_status(stat: String, value: float, turns: int, per_turn := 0.0,
-		source_name := "", label := "") -> void:
+		source_name := "", label := "", skill_id := "", from_other := true) -> void:
 	if stat.is_empty() or turns <= 0:
 		return
 	for s in statuses:
-		if s["stat"] == stat:
+		if s["stat"] == stat and s.get("skill_id", "") == skill_id:
 			s["value"] = float(s["value"]) + value
 			s["per_turn"] = float(s["per_turn"]) + per_turn
 			s["turns"] = maxi(int(s["turns"]), turns)
@@ -672,10 +775,15 @@ func add_status(stat: String, value: float, turns: int, per_turn := 0.0,
 				s["source"] = source_name
 			if not label.is_empty():
 				s["label"] = label
+			if not skill_id.is_empty():
+				s["skill_id"] = skill_id
+				s["from_other"] = from_other
+			_sync_sect_statuses()
 			return
 	statuses.append({"stat": stat, "value": value, "turns": turns, "per_turn": per_turn,
-			"source": source_name, "label": label})
-	if stat == "seal" or stat == "silence":
+			"source": source_name, "label": label, "skill_id": skill_id, "from_other": from_other})
+	_sync_sect_statuses()
+	if (stat == "seal" or stat == "silence") and SectVisuals.status_key(stat, skill_id).is_empty():
 		_show_control_effect(stat)
 
 
@@ -684,7 +792,8 @@ func add_status(stat: String, value: float, turns: int, per_turn := 0.0,
 ##   percent= 之后每跳掉「气血上限 × percent」
 ## 重复施放：回合数取更长、percent 取更大、first 取更大（已经结算过 first 的 dot 会被重置成新的 first）。
 ## ⚠ dot 的回合数在 end_turn() 掉完那一跳才减，所以 turns=3 就是结结实实跳 3 次。
-func add_dot(first: float, percent: float, turns: int, source_name := "", label := "") -> void:
+func add_dot(first: float, percent: float, turns: int, source_name := "", label := "",
+		skill_id := "") -> void:
 	if turns <= 0 or (first <= 0.0 and percent <= 0.0):
 		return
 	for s in statuses:
@@ -696,9 +805,14 @@ func add_dot(first: float, percent: float, turns: int, source_name := "", label 
 				s["source"] = source_name
 			if not label.is_empty():
 				s["label"] = label
+			if not skill_id.is_empty():
+				s["skill_id"] = skill_id
+			_sync_sect_statuses()
 			return
 	statuses.append({"stat": "dot", "value": 0.0, "turns": turns, "per_turn": 0.0,
-			"first": first, "percent": percent, "source": source_name, "label": label})
+			"first": first, "percent": percent, "source": source_name, "label": label,
+			"skill_id": skill_id})
+	_sync_sect_statuses()
 
 
 func _show_control_effect(stat: String) -> void:
@@ -709,7 +823,8 @@ func _show_control_effect(stat: String) -> void:
 	effect.name = effect_name
 	effect.is_seal = stat == "seal"
 	effect.body_height = UNIT_DISPLAY_HEIGHT
-	effect.status_active = has_status.bind(stat)
+	effect.status_active = func() -> bool:
+		return has_status(stat) and SectVisuals.status_key(stat, status_skill_id(stat)).is_empty()
 	effect.unit_alive = func() -> bool: return alive
 	add_child(effect)
 	move_child(effect, sprite.get_index())
@@ -732,16 +847,100 @@ func has_status(stat: String) -> bool:
 	return false
 
 
+## 星蚀印记层数（0—3）。
+func star_mark_stacks() -> int:
+	return mini(3, int(status_value("star_mark")))
+
+
+## 扣掉某种状态的数值（护盾吸收用）；扣到 0 就移除。
+func _consume_status_value(stat: String, amount: float) -> void:
+	var changed := false
+	for status in statuses.duplicate():
+		if String(status["stat"]) != stat:
+			continue
+		var value := float(status["value"])
+		var consumed := minf(value, amount)
+		status["value"] = value - consumed
+		if value <= consumed:
+			statuses.erase(status)
+			changed = true
+		amount -= consumed
+		if amount <= 0.0:
+			break
+	if changed:
+		_sync_sect_statuses()
+
+
+## 清空某种状态（引爆星蚀）。
+func clear_status(stat: String) -> void:
+	for i in range(statuses.size() - 1, -1, -1):
+		if String(statuses[i]["stat"]) == stat:
+			statuses.remove_at(i)
+	_sync_sect_statuses()
+
+
 ## 清空全部状态（setup() 重置时用）。
 func clear_statuses() -> void:
 	statuses.clear()
+	_sync_sect_statuses()
+
+
+func tick_revive_block() -> int:
+	for status in statuses:
+		if status["stat"] == "no_revive":
+			status["turns"] = int(status["turns"]) - 1
+			if int(status["turns"]) > 0:
+				return int(status["turns"])
+			statuses.erase(status)
+			break
+	return 0
+
+
+## 随机解除 N 个负面状态（封印/禁法/持续伤害/负值减益），用于清心咒、剑心通明。
+func cleanse_negative(count: int) -> int:
+	if count <= 0:
+		return 0
+	var pool: Array[Dictionary] = []
+	for s in statuses:
+		var stat := String(s["stat"])
+		if stat == "seal" and s.get("skill_id") == "xianfu_zhenhun":
+			continue
+		if stat == "seal" or stat == "silence" or stat == "dot" \
+				or stat in ["star_mark", "heal_block", "no_revive"] \
+				or float(s.get("value", 0.0)) < 0.0:
+			pool.append(s)
+	pool.shuffle()
+	var removed := mini(count, pool.size())
+	for i in removed:
+		statuses.erase(pool[i])
+	_sync_sect_statuses()
+	return removed
+
+
+## 驱散 N 个增益状态（正值 buff），用于破魔雷印。
+func strip_buffs(count: int) -> int:
+	if count <= 0:
+		return 0
+	var pool: Array[Dictionary] = []
+	for s in statuses:
+		var stat := String(s["stat"])
+		if stat in ["seal", "silence", "dot", "weak", "star_mark", "heal_block", "no_revive", "no_heal"]:
+			continue
+		if stat == "hot" or float(s.get("value", 0.0)) > 0.0:
+			pool.append(s)
+	pool.shuffle()
+	var removed := mini(count, pool.size())
+	for i in removed:
+		statuses.erase(pool[i])
+	_sync_sect_statuses()
+	return removed
 
 
 ## 回合开始：取消防御 → **判断是否被封印** → 结算持续回血 → 所有状态 -1 回合、到期的移除。
 ## 返回值：true = 这个单位被封印了，本次行动应该跳过（封印状态已被消耗）。
 func begin_turn() -> bool:
 	set_defending(false)
-	var sealed := has_status("seal")
+	var sealed := has_status("seal") or has_status("weak")
 	# 回合开始的"每回合结算"：持续回血（hot）在回合**开始**回，持续伤害（dot）在回合**结束**掉
 	# （见 end_turn()）。hot 带了施加者名字和技能名，这份治疗要记到当初放技能的人头上。
 	# 状态回合数在这里递减 —— **dot 例外**，它的回合数在 end_turn() 掉完那一跳才减。
@@ -753,7 +952,10 @@ func begin_turn() -> bool:
 				continue
 			var per := float(s["per_turn"])
 			if per > 0.0:
-				heal(per, String(s.get("source", "")), Global.SOURCE_HOT, String(s.get("label", "")))
+				var recovered := heal(per, String(s.get("source", "")), Global.SOURCE_HOT,
+						String(s.get("label", "")), bool(s.get("from_other", true)))
+				if recovered > 0.0 and s.get("skill_id") == "huichun_jue":
+					emit_sect_effect(SectVisuals.status_key("hot", "huichun_jue"), &"trigger")
 	var kept: Array[Dictionary] = []
 	for s in statuses:
 		if s["stat"] == "dot":
@@ -763,6 +965,7 @@ func begin_turn() -> bool:
 		if int(s["turns"]) > 0:
 			kept.append(s)
 	statuses = kept
+	_sync_sect_statuses()
 	return sealed
 
 
@@ -775,10 +978,8 @@ func begin_turn() -> bool:
 func end_turn() -> void:
 	if not alive:
 		return
-	var kept: Array[Dictionary] = []
-	for s in statuses:
+	for s in statuses.duplicate():
 		if s["stat"] != "dot":
-			kept.append(s)
 			continue
 		if alive:
 			var amount := float(s.get("first", 0.0))
@@ -787,17 +988,22 @@ func end_turn() -> void:
 			else:
 				amount = max_hp * float(s.get("percent", 0.0))
 			if amount > 0.0:
-				take_direct_damage(amount, String(s.get("source", "")),
+				var dealt := take_direct_damage(amount, String(s.get("source", "")),
 						Global.SOURCE_DOT, String(s.get("label", "")))
+				var key := SectVisuals.status_key("dot", String(s.get("skill_id", "")))
+				if dealt > 0.0 and not key.is_empty():
+					emit_sect_effect(key, &"trigger")
 		s["turns"] = int(s["turns"]) - 1
-		if int(s["turns"]) > 0:
-			kept.append(s)
-	statuses = kept
+		if int(s["turns"]) <= 0:
+			statuses.erase(s)
+	_sync_sect_statuses()
 
 
 ## 技能是否暴击：roll_crit(skill.crit_bonus)，skill 为 null 时加成按 0。副作用：推进随机数序列。
-func skill_crit(skill: SkillData) -> bool:
-	return roll_crit(skill.crit_bonus if skill != null else 0.0)
+func skill_crit(skill: SkillData, hit := 0) -> bool:
+	if skill == null:
+		return roll_crit(0.0)
+	return roll_crit(skill.crit_bonus + skill.crit_bonus_per_hit * float(hit))
 
 
 # ── 选中 / 目标高亮 ──
@@ -949,6 +1155,8 @@ var _idle_tween: Tween
 ## 多段技能每一击都会重新调 play_hit()，不 kill 旧的就会几个 tween 同时抢 rotation，
 ## 表现成"僵住不动、最后抽一下"。
 var _hit_tween: Tween
+## 死亡淡出 tween；复活时要 kill 掉，否则回调会在复活后又把单位隐藏。
+var _death_tween: Tween
 
 
 ## 斜着走到目标同一横线的侧面。持武器普攻额外留出一个立绘宽度。

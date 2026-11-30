@@ -1,23 +1,33 @@
 [gd_resource type="Resource" script_class="SkillData" format=3]
 
 [ext_resource type="Script" uid="uid://sbgbq3puamij" path="res://resources/skills/skill_data.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/sprites/skills/sects/taixu/jianxin_tongming_icon.png" id="sect_icon"]
+[ext_resource type="PackedScene" path="res://scenes/effects/sect/taixu/jianxin_tongming.tscn" id="sect_frames"]
 
 [resource]
 script = ExtResource("1_script")
 id = "jianxin_tongming"
 display_name = "剑心通明"
-description = "3 回合内暴击率 +15%。"
-mana_cost = 6.0
+description = "解除自身异常，并提升暴击伤害 3 回合。"
+mana_cost = 8.0
 crit_bonus = 0.0
 target_mode = 2
 sect_id = "taixu"
 sect_skill_key = "jianxin_tongming"
 max_targets = 1
-cooldown = 1
-buff_stat = "crit_rate"
-buff_value = 15.0
+cooldown = 2
+buff_stat = "crit_damage_bonus"
+buff_value = 40.0
 buff_turns = 3
+cleanse_count = 1
 tint = Color(0.88, 0.95, 1.0, 1)
 hit_particles = 24
 screen_shake = 6.0
+icon = ExtResource("sect_icon")
+target_effect_scene = ExtResource("sect_frames")
+hit_effect_center = false
+hit_effect_per_hit = false
+hit_effect_per_target = false
+hit_effect_on_ground = true
+instant_hit = true
 burst_scale = 1.0

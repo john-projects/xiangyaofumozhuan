@@ -9,6 +9,7 @@ script = ExtResource("1_stats")
 name = "顽石精怪"
 type = 1
 race = 1
+is_rare = true
 attr_con = 18
 attr_mag = 5
 attr_str = 12

@@ -1,0 +1,34 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" uid="uid://sbgbq3puamij" path="res://resources/skills/skill_data.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/sprites/skills/sects/wanyao/wanxiang_huichun_icon.png" id="sect_icon"]
+[ext_resource type="PackedScene" path="res://scenes/effects/sect/wanyao/wanxiang_huichun.tscn" id="sect_frames"]
+
+[resource]
+script = ExtResource("1_script")
+id = "wanxiang_huichun"
+display_name = "万象回春"
+description = "瞬间大幅恢复全体队友气血，并复活所有倒地队友（冷却 5）。"
+mana_cost = 30.0
+power = 0.0
+crit_bonus = 0.0
+target_mode = 2
+sect_id = "wanyao"
+sect_skill_key = "wanxiang_huichun"
+max_targets = 1
+cooldown = 5
+heal_power = 2.50
+revive_percent = 0.30
+revive_all = true
+buff_all_allies = true
+tint = Color(0.6, 1.0, 0.75, 1)
+hit_particles = 20
+screen_shake = 6.0
+icon = ExtResource("sect_icon")
+screen_effect_scene = ExtResource("sect_frames")
+hit_effect_center = false
+hit_effect_per_hit = false
+hit_effect_per_target = false
+hit_effect_on_ground = false
+instant_hit = true
+burst_scale = 1.0

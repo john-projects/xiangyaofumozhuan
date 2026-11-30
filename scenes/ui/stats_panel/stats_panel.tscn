@@ -3,6 +3,7 @@
 [ext_resource type="Theme" path="res://styles/paper_theme.tres" id="99_paper"]
 [ext_resource type="Script" uid="uid://sgssxuhnctj3" path="res://scenes/ui/stats_panel/stats_panel.gd" id="1_stats"]
 [ext_resource type="PackedScene" path="res://scenes/ui/character_area/character_area.tscn" id="2_area"]
+[ext_resource type="PackedScene" path="res://scenes/ui/stats_panel/sect_skills_panel.tscn" id="3_sect"]
 
 [node name="StatsPanel" type="Control" unique_id=1018204599]
 theme = ExtResource("99_paper")
@@ -46,7 +47,6 @@ theme_override_constants/separation = 8
 
 [node name="TitleLabel" type="Label" parent="Panel/Margin/Content" unique_id=1878949310]
 unique_name_in_owner = true
-unique_name_in_owner = true
 layout_mode = 2
 text = "角色属性"
 horizontal_alignment = 1
@@ -54,36 +54,6 @@ horizontal_alignment = 1
 [node name="CharacterArea" parent="Panel/Margin/Content" unique_id=1156142684 instance=ExtResource("2_area")]
 unique_name_in_owner = true
 layout_mode = 2
-
-[node name="TabsRow" type="HBoxContainer" parent="Panel/Margin/Content" unique_id=1625483001]
-layout_mode = 2
-theme_override_constants/separation = 8
-alignment = 1
-
-[node name="AttrTab" type="Button" parent="Panel/Margin/Content/TabsRow" unique_id=1001]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(110, 34)
-layout_mode = 2
-theme_override_font_sizes/font_size = 18
-toggle_mode = true
-button_pressed = true
-text = "属性"
-
-[node name="SkillTab" type="Button" parent="Panel/Margin/Content/TabsRow" unique_id=1002]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(130, 34)
-layout_mode = 2
-theme_override_font_sizes/font_size = 18
-toggle_mode = true
-text = "门派技能"
-
-[node name="OtherTab" type="Button" parent="Panel/Margin/Content/TabsRow" unique_id=1003]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(130, 34)
-layout_mode = 2
-theme_override_font_sizes/font_size = 18
-toggle_mode = true
-text = "其他技能"
 
 [node name="Scroll" type="ScrollContainer" parent="Panel/Margin/Content" unique_id=1966956471]
 unique_name_in_owner = true
@@ -97,3 +67,35 @@ unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 8
+
+[node name="Footer" type="HBoxContainer" parent="Panel/Margin/Content"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="CloseKey" type="Label" parent="Panel/Margin/Content/Footer"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"PaperKey"
+text = "C"
+
+[node name="CloseHint" type="Label" parent="Panel/Margin/Content/Footer"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 15
+text = "关闭属性"
+
+[node name="Spacer" type="Control" parent="Panel/Margin/Content/Footer"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+
+[node name="SkillButton" type="Button" parent="Panel/Margin/Content/Footer"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(104, 34)
+layout_mode = 2
+theme_type_variation = &"PaperPrimary"
+theme_override_font_sizes/font_size = 18
+text = "技能"
+
+[node name="SectSkills" parent="." instance=ExtResource("3_sect")]
+unique_name_in_owner = true

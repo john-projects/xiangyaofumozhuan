@@ -1,0 +1,35 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" uid="uid://sbgbq3puamij" path="res://resources/skills/skill_data.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/sprites/skills/sects/zixiao/leishen_jiangshi_icon.png" id="sect_icon"]
+[ext_resource type="PackedScene" path="res://scenes/effects/sect/zixiao/leishen_jiangshi.tscn" id="sect_frames"]
+
+[resource]
+script = ExtResource("1_script")
+id = "leishen_jiangshi"
+display_name = "雷神降世"
+description = "3 回合内大幅提升法术暴伤，但物防小幅降低。"
+mana_cost = 12.0
+power = 0.000
+crit_bonus = 0.0
+target_mode = 2
+sect_id = "zixiao"
+sect_skill_key = "leishen_jiangshi"
+max_targets = 1
+cooldown = 3
+buff_stat = "crit_damage_bonus"
+buff_value = 50.0
+buff_turns = 3
+buff_stat2 = "defense"
+buff_value2 = -100.0
+tint = Color(0.85, 0.55, 1.0, 1)
+hit_particles = 24
+screen_shake = 8.0
+icon = ExtResource("sect_icon")
+target_effect_scene = ExtResource("sect_frames")
+hit_effect_center = false
+hit_effect_per_hit = false
+hit_effect_per_target = false
+hit_effect_on_ground = true
+instant_hit = true
+burst_scale = 1.0

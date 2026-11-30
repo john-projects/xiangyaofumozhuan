@@ -221,11 +221,7 @@ func _refresh_slot(slot: Button, slot_type: int, character: UnitStats) -> void:
 	slot.icon = EquipmentSlot.icon_for(item.item_icon)
 	slot.disabled = false
 	slot.tooltip_text = ""      # 有属性卡就不再设原生 tooltip，免得两个框叠一起
-	var tier_color: Color = Global.TIER_COLORS.get(item.item_tier, Paper.PALE_EDGE)
-	# 底色也跟品质走
-	slot.add_theme_stylebox_override("normal", EquipmentSlot.style(Paper.quality_edge(tier_color), Paper.quality_fill(tier_color, 0.24)))
-	slot.add_theme_stylebox_override("hover", EquipmentSlot.style(Paper.quality_edge(tier_color), Paper.quality_fill(tier_color, 0.39)))
-	slot.add_theme_stylebox_override("pressed", EquipmentSlot.style(Paper.VERMILION, Paper.quality_fill(tier_color, 0.48)))
+	EquipmentSlot.apply_quality_style(slot, item.item_tier)
 	EquipmentSlot.update_type_label(tag, true)
 
 

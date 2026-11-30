@@ -1,14 +1,16 @@
 [gd_resource type="Resource" script_class="SkillData" format=3]
 
 [ext_resource type="Script" uid="uid://sbgbq3puamij" path="res://resources/skills/skill_data.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/sprites/skills/sects/taixu/liejia_shi_icon.png" id="sect_icon"]
+[ext_resource type="PackedScene" path="res://scenes/effects/sect/taixu/liejia_shi.tscn" id="sect_frames"]
 
 [resource]
 script = ExtResource("1_script")
 id = "liejia_shi"
-display_name = "裂甲式"
-description = "造成 1.4 倍伤害，并降低目标 20% 防御，2 回合。"
+display_name = "破甲式"
+description = "攻击单体并降低其 150 点物防，3 回合。"
 mana_cost = 6.0
-power = 1.400
+power = 1.200
 crit_bonus = 0.0
 target_mode = 0
 sect_id = "taixu"
@@ -16,8 +18,15 @@ sect_skill_key = "liejia_shi"
 max_targets = 1
 debuff_stat = "defense"
 debuff_value = -150.0
-debuff_turns = 2
+debuff_turns = 3
 tint = Color(1.0, 0.72, 0.5, 1)
 hit_particles = 24
 screen_shake = 6.0
+icon = ExtResource("sect_icon")
+hit_effect_scene = ExtResource("sect_frames")
+hit_effect_center = true
+hit_effect_per_hit = false
+hit_effect_per_target = false
+hit_effect_on_ground = false
+instant_hit = true
 burst_scale = 1.0

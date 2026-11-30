@@ -1,7 +1,8 @@
 [gd_resource type="Resource" script_class="SkillData" format=3 uid="uid://dis20xp6ipmpb"]
 
 [ext_resource type="Script" uid="uid://sbgbq3puamij" path="res://resources/skills/skill_data.gd" id="1_2iahc"]
-[ext_resource type="PackedScene" path="res://scenes/effects/skill_seq/taixu_fengtian_seq.tscn" id="9_seq"]
+[ext_resource type="Texture2D" path="res://assets/sprites/skills/sects/piaomiao/taixu_fengtian_icon.png" id="sect_icon"]
+[ext_resource type="PackedScene" path="res://scenes/effects/skill_seq/taixu_fengtian_seq.tscn" id="original_9_seq"]
 
 [resource]
 script = ExtResource("1_2iahc")
@@ -14,10 +15,11 @@ crit_bonus = 0.0
 target_mode = 1
 sect_id = "piaomiao"
 sect_skill_key = "taixu_fengtian"
-seal_chance = 0.6
+seal_chance = 0.5
 tint = Color(0.8, 0.75, 1, 1)
+icon = ExtResource("sect_icon")
 hit_effect_on_ground = true
-screen_effect_scene = ExtResource("9_seq")
+screen_effect_scene = ExtResource("original_9_seq")
 burst_scale = 1.8
 hit_effect_center = false
 instant_hit = true

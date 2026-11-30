@@ -1,0 +1,33 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" uid="uid://sbgbq3puamij" path="res://resources/skills/skill_data.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/sprites/skills/sects/zixiao/tianlei_yin_icon.png" id="sect_icon"]
+[ext_resource type="PackedScene" path="res://scenes/effects/sect/zixiao/tianlei_yin.tscn" id="sect_frames"]
+
+[resource]
+script = ExtResource("1_script")
+id = "tianlei_yin"
+display_name = "天雷引"
+description = "雷法轰击单体，45% 概率额外触发一次落雷追击。"
+mana_cost = 8.0
+power = 1.600
+crit_bonus = 0.0
+target_mode = 0
+sect_id = "zixiao"
+sect_skill_key = "tianlei_yin"
+max_targets = 1
+cooldown = 1
+damage_type = 1
+bonus_hit_chance = 0.45
+bonus_hit_power = 0.80
+tint = Color(0.7, 0.55, 1.0, 1)
+hit_particles = 24
+screen_shake = 8.0
+icon = ExtResource("sect_icon")
+hit_effect_scene = ExtResource("sect_frames")
+hit_effect_center = true
+hit_effect_per_hit = true
+hit_effect_per_target = false
+hit_effect_on_ground = false
+instant_hit = true
+burst_scale = 1.0

@@ -1,25 +1,27 @@
 [gd_resource type="Resource" script_class="SkillData" format=3]
 
 [ext_resource type="Script" uid="uid://sbgbq3puamij" path="res://resources/skills/skill_data.gd" id="1_oy7tw"]
-[ext_resource type="PackedScene" path="res://scenes/effects/skill_seq/sanchi_qingfeng_v2_hit.tscn" id="9_hit"]
+[ext_resource type="Texture2D" path="res://assets/sprites/skills/sects/taixu/sanchi_qingfeng_icon.png" id="sect_icon"]
+[ext_resource type="PackedScene" path="res://scenes/effects/skill_seq/sanchi_qingfeng_v2_hit.tscn" id="original_9_hit"]
 
 [resource]
 script = ExtResource("1_oy7tw")
 id = "sanchi_qingfeng"
 display_name = "三尺青锋"
-description = "剑气横扫，攻击 2 个目标；技能 30 级后攻击 3 个。"
+description = "飞剑斩击单个敌人，造成 2.2 倍物攻伤害。"
 mana_cost = 5.0
-power = 1.15
+power = 2.2
 crit_bonus = 0.05
 sect_id = "taixu"
 sect_skill_key = "sanchi_qingfeng"
-max_targets = 2
+max_targets = 1
 projectile_speed = 1750.0
 tint = Color(0.62, 0.88, 1, 1)
 hit_particles = 0
 screen_shake = 5.0
+icon = ExtResource("sect_icon")
 burst_scale = 1.0
-target_effect_scene = ExtResource("9_hit")
+target_effect_scene = ExtResource("original_9_hit")
 hit_effect_per_target = false
 hit_effect_center = false
 hit_effect_on_ground = false

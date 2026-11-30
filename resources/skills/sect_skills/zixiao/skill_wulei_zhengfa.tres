@@ -1,8 +1,8 @@
 [gd_resource type="Resource" script_class="SkillData" format=3 uid="uid://ddq3kujplpnpm"]
 
 [ext_resource type="Script" uid="uid://sbgbq3puamij" path="res://resources/skills/skill_data.gd" id="1_bmcsf"]
-[ext_resource type="PackedScene" path="res://scenes/effects/wulei_zhengfa/wulei_zhengfa_hit.tscn" id="2_wuleihit"]
-[ext_resource type="PackedScene" path="res://scenes/effects/skill_seq/wulei_zhengfa_seq.tscn" id="9_seq"]
+[ext_resource type="Texture2D" path="res://assets/sprites/skills/sects/zixiao/wulei_zhengfa_icon.png" id="sect_icon"]
+[ext_resource type="PackedScene" path="res://scenes/effects/skill_seq/wulei_zhengfa_seq.tscn" id="original_9_seq"]
 
 [resource]
 script = ExtResource("1_bmcsf")
@@ -16,6 +16,7 @@ sect_id = "zixiao"
 sect_skill_key = "wulei_zhengfa"
 tint = Color(0.75, 0.55, 1, 1)
 screen_shake = 9.0
-hit_effect_scene = ExtResource("9_seq")
+icon = ExtResource("sect_icon")
+hit_effect_scene = ExtResource("original_9_seq")
 instant_hit = true
 burst_scale = 1.4

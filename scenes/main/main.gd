@@ -30,17 +30,25 @@ const BATTLE_SCENE := preload("res://scenes/battle/battle.tscn")
 ## 换人改这一行，或在 main.tscn 检查器填 default_leader 覆盖。
 const DEFAULT_LEADER := preload("res://resources/units/players/陆孤鸣.tres")
 
-## 精英怪出现间隔（场）。默认 6 ± 2 → 每 4~8 场战斗出现一只，最多一只。
-@export var elite_every_min := 4
-@export var elite_every_max := 8
+# ── 怪物稀有度 ──
+## 每只怪出现「稀有怪物」的概率（0~1）：5% = 平均 20 只里 1 只稀有。
+@export_range(0.0, 1.0) var rare_chance := 0.05
+## 每只怪出现「头领」的概率（0~1）：15% = 平均 6—7 只里 1 只头领。
+## 若这只怪同时抽中稀有，就是「稀有头领」。
+@export_range(0.0, 1.0) var leader_chance := 0.15
+## 稀有度对基础数值的倍率（只乘气血/物攻/法攻/物防/法防，不乘速度）。
+@export var leader_stat_mult := 1.5
+@export var rare_stat_mult := 3.0
+@export var rare_leader_stat_mult := 4.5
+## 稀有度对爆率的倍率（叠在怪物自身/全局 drop_chance 上，封顶 100%）。
+@export var leader_drop_mult := 1.5
+@export var rare_drop_mult := 2.0
+@export var rare_leader_drop_mult := 3.0
 
 # ───────────── 调试专用：开局阵容 ─────────────
 ## true = 开局直接把 6 个角色全拉进团队、按表配好门派（燕如意只入团队不上阵）。
 ## 调试完改成 false 就恢复"只有队长一个人"的正常开局。
 ## ⚠ 正式版请连同 DEBUG_TEAM / DEBUG_BENCHED / _apply_debug_loadout() 一起删掉。
-## 品质 → 消息栏用的中文颜色标签名。
-const TIER_CN := ["白色", "蓝色", "紫色", "粉色", "橙色"]
-
 const DEBUG_LOADOUT := true
 
 ## 调试阵容：[显示名, 资源路径, 门派 id]。数组顺序 = 上阵顺序（第 1 个是队长）。
@@ -77,9 +85,6 @@ const DEBUG_STARTER_WEAPON := {
 @export var enemy_scale_per_map := 0.15        # 每前进一张图，敌人血量/伤害 +15%
 @export var coin_reward_per_map := 40          # 通关奖励 = coin_reward_per_map * 地图序号
 ## 新档初始金币，默认 500（与 Global.coins 默认值一致）。
-## 距离上一次精英出场已经打了几场；elite_next_in 是本轮的目标间隔。
-var _battles_since_elite := 0
-var _elite_next_in := 6
 
 @export var starting_coins := 1_000_000
 
@@ -102,7 +107,7 @@ const LEVEL_GROWTH_PER_LEVEL := 0.0
 @export var exp_reward_per_map := 120
 ## 每场胜利掉落装备的概率（0~1）。
 @export var drop_chance := 0.35
-## 品质权重：下标就是 item_tier（0 白 / 1 蓝 / 2 紫 / 3 粉 / 4 橙）。
+## 品质权重：下标就是 item_tier（0 白 / 1 蓝 / 2 紫 / 3 红 / 4 橙）。
 ## 越大越容易出，品质越高权重越小。
 @export var drop_tier_weights: Array[int] = [50, 25, 15, 7, 3]
 @export var exp_per_enemy := 20
@@ -213,6 +218,8 @@ var _swapping := false
 var _last_result := ""
 ## 本场敌人数；结算时敌人队伍已释放，经验要按数量算，故进战斗时先存。
 var _last_enemy_count := 0
+## 本场实际出场的敌人（按出场顺序）。结算时逐只掷掉落，而不是整场只掷一次。
+var _last_enemies: Array[UnitStats] = []
 ## 每图离开时的归一化位置（map_id → Vector2）；show_map(restore_position=true) 时赋给 spawn_override。
 var _map_positions: Dictionary = {}
 ## 离开地图进战斗时的整队脚点和跟随轨迹，结算回图时消费一次。
@@ -597,8 +604,6 @@ func start_new_game() -> void:
 	Global.attr_alloc_by_character.clear()
 	Global.clear_battle_stats()
 	Global.main_player_selected = null
-	_battles_since_elite = 0
-	_elite_next_in = randi_range(elite_every_min, elite_every_max)
 	start_game_with_defaults()
 
 
@@ -691,9 +696,9 @@ func _apply_debug_loadout() -> void:
 		if w == null:
 			push_warning("调试装备：加载失败 %s" % wpath)
 			continue
-		print("[开局装备] %s → %s（%s）" % [nm, w.item_name, ItemEquipment.TIER_NAMES[q]])
+		print("[开局装备] %s → %s（%s）" % [nm, w.item_name, ItemBase.tier_name(q)])
 		Global.push_log("【开局】%s 装备 %s（%s）" % [
-				nm, w.item_name, ItemEquipment.TIER_NAMES[q]])
+				nm, _colored_equipment_name(w), ItemBase.tier_name(q)])
 		if Global.coins < w.item_cost:
 			Global.coins += w.item_cost
 		if not buy_item(w):
@@ -812,6 +817,8 @@ func enter_battle(from_patrol := false) -> void:
 		push_warning("GameRoot: 敌人池是空的 —— 给地图资源或 GameRoot.enemy_pool 填敌人")
 		return
 	_last_enemy_count = enemies.size()      # 结算时按"打了几个"给经验（见 exp_reward）
+	_last_enemies.clear()
+	_last_enemies.assign(enemies)           # 掉落要逐只掷，存一份出场名单
 
 	# 战斗背景 = 当前地图的截图（隐藏 NPC/玩家/UI 后拍，Battle 里再压一层暗色蒙层）。
 	# 必须在 _swap 淡出之前拍：那时地图还是可见的、fade 还是透明的。
@@ -887,18 +894,34 @@ func _on_battle_ended(player_won: bool) -> void:
 				if member != null:
 					lines.append("[绿色]%s[/绿色] 获得 [金色]经验 %d[/金色]" % [member.name, exp_gain])
 		lines.append_array(gained_lines)
-		# 掉落档位由战斗所在地图的等级决定。
-		var drop := roll_drop_equipment(map.map_level) if map != null and map.battle_enabled else null
-		if drop != null:
-			Global.equipped_weapons.append(drop)
-			var tier_color: String = TIER_CN[int(drop.item_tier)]
-			lines.append("获得装备 [%s]%s[/%s]" % [tier_color, drop.item_name, tier_color])
+		# 掉落：**每只怪单独掷**。怪物 .tres 里配了 drop_chance 就用它，否则用全局默认。
+		if map != null and map.battle_enabled:
+			var rolls: Array[UnitStats] = []
+			rolls.assign(_last_enemies)
+			if rolls.is_empty():
+				rolls.append(null)      # 兜底：没有名单时按一次全局概率
+			for enemy in rolls:
+				var chance := drop_chance
+				if enemy != null and enemy.drop_chance >= 0.0:
+					chance = enemy.drop_chance
+				var drop := roll_drop_equipment(map.map_level, chance)
+				if drop == null:
+					continue
+				Global.equipped_weapons.append(drop)
+				lines.append("获得装备 %s" % _colored_equipment_name(drop))
 		_last_result = "\n".join(lines)
 	else:
 		# 失败文案统一由 Battle._finish_battle 发过一条，这里不再重复（原来会多出一条带地图名的）
 		_last_result = ""
 	in_battle = false
+	_last_enemies.clear()
 	show_map(_last_result, "", true)         # 回到地图上原来的位置
+
+
+## 深色描边让装备色在浅色纸面上也清晰可读。
+static func _colored_equipment_name(item: ItemBase) -> String:
+	var color := ItemBase.tier_color(item.item_tier).to_html(false)
+	return "[outline_size=3][outline_color=#1a140e][color=#%s]%s[/color][/outline_color][/outline_size]" % [color, item.item_name]
 
 
 # ── 队伍生成 ──
@@ -1509,27 +1532,57 @@ static func sect_skill_level(character: UnitStats, skill_id := "") -> int:
 	return int(table.get(skill_id, 0))
 
 
-## 旧"5 技能"存档 → 6 门结构的一次性迁移（只处理太虚；其它门派仍是旧结构，直接跳过）。
+## 旧"5 技能"存档 → 6 门结构的一次性迁移（按门派查表；未迁移门派直接跳过）。
 ## 多个旧技能并入同一门时取最高等级；没有任何来源的门补 1 级（拜师时就该学会）。
-const TAIXU_GATE_MIGRATION := {
-	"taixu_jiandian": "taixu_yujian",
-	"taixu_shenjian": "taixu_yujian",
-	"jianxin_tongming": "taixu_jianzhen",
-	"sanchi_qingfeng": "taixu_jianzhen",
-	"renjian_heyi": "taixu_jianyi",
+const GATE_MIGRATION := {
+	"taixu": {
+		"taixu_jiandian": "taixu_yujian",
+		"taixu_shenjian": "taixu_yujian",
+		"jianxin_tongming": "taixu_jianzhen",
+		"sanchi_qingfeng": "taixu_jianzhen",
+		"renjian_heyi": "taixu_jianyi",
+	},
+	"piaomiao": {
+		"yunhai_xinfa": "piaomiao_yunhai",
+		"piaomiao_jianzhi": "piaomiao_yunhai",
+		"piaomiao_fengxin": "piaomiao_xiandian",
+		"fengling_jue": "piaomiao_jue",
+		"taixu_fengtian": "piaomiao_xianling",
+	},
+	"zixiao": {
+		"tianlei_cuiti": "zixiao_tianlei",
+		"wulei_zhengfa": "zixiao_leiti",
+		"leidong_jiutian": "zixiao_tianlei",
+		"zixiao_ningshen": "zixiao_yinlei",
+	},
+	"wanyao": {
+		"baicao_xinjing": "wanyao_baicao",
+		"huichun_jue": "wanyao_baicao",
+		"yaowang_tipo": "wanyao_yaowang",
+		"yaowu_miman": "wanyao_qingnang",
+		"wanling_zhufu": "wanyao_lingcao",
+	},
+	"xingluo": {
+		"xingxiang_mogong": "xingluo_mogong",
+		"xingluo_mozhua": "xingluo_mogong",
+		"souhun_zhou": "xingluo_tianshu",
+		"qunxing_yunluo": "xingluo_moqu",
+		"xingluo_shaji": "xingluo_youming",
+	},
 }
 
 
 static func _migrate_gate_levels(character: UnitStats, sect_id: String) -> void:
 	if not Global.sect_uses_gates(sect_id):
 		return
+	var mapping: Dictionary = GATE_MIGRATION.get(sect_id, {})
 	var key := character_key(character)
 	var table: Dictionary = Global.sect_skill_levels_by_character.get(key, {})
 	var changed := false
-	for old_id in TAIXU_GATE_MIGRATION:
+	for old_id in mapping:
 		if not table.has(old_id):
 			continue
-		var gate_id := String(TAIXU_GATE_MIGRATION[old_id])
+		var gate_id := String(mapping[old_id])
 		table[gate_id] = maxi(int(table.get(gate_id, 0)), int(table[old_id]))
 		table.erase(old_id)
 		changed = true
@@ -1788,10 +1841,14 @@ static func _bake_gate_spell(sect_id: String, spell: Dictionary, level: int) -> 
 	elif baked.fixed_damage:
 		baked.flat_damage = (baked.flat_damage + baked.flat_per_level * float(level - 1)) * decay
 	elif baked.power > 0.0:
-		baked.power = baked.power * decay
+		# 配了溅射倍率的群攻（万剑归宗）不做整体衰减：主目标全额、其余按 ratio。
+		if baked.splash_power_ratio <= 0.0:
+			baked.power = baked.power * decay
 	# 增益数值按门等级成长（1 级基线 + 每级增量）
 	if not baked.buff_stat.is_empty():
 		baked.buff_value = baked.buff_value + baked.buff_per_level * float(level - 1)
+	if not baked.buff_stat2.is_empty():
+		baked.buff_value2 = baked.buff_value2 + baked.buff_per_level2 * float(level - 1)
 	return baked
 
 
@@ -1879,18 +1936,28 @@ static func _apply_one_passive(copy: UnitStats, skill: Dictionary, level: int) -
 			copy.damage *= 1.0 + amount / 100.0
 		"hp_pct":
 			copy.health *= 1.0 + amount / 100.0
+		"damage":
+			copy.damage += amount
+		"health":
+			copy.health += amount
+		"mana":
+			copy.mana += amount
+		"defense":
+			copy.defense += amount
+		"spell_defense":
+			copy.spell_defense += amount
+		"speed":
+			copy.speed += amount
 		"crit_rate":
 			copy.crit_rate += amount
 		"crit_damage_bonus":
 			copy.crit_damage_bonus += amount
-		"speed":
-			copy.speed += amount
-		"defense":
-			copy.defense += amount
 		"spell_damage":
 			copy.spell_damage += amount
 		"healing":
 			copy.healing += amount
+		"healing_pct":
+			copy.healing *= 1.0 + amount / 100.0
 		"seal_hit":
 			copy.seal_hit += amount
 
@@ -1906,18 +1973,17 @@ func _make_enemy_team() -> Array[UnitStats]:
 	if pool.is_empty():
 		return out
 
-	# 拆成普通池 / 精英池：精英单独掷一次骰子，不进普通轮盘，
-	# 否则 5 个坑位各自独立抽，精英几乎每场都出、还可能出好几只。
+	# 分普通池 / 稀有池：资源里 is_rare=true 的进稀有池（如桃花滩的八爪鱼）。
 	var normal_pool: Array[UnitStats] = []
-	var elite_pool: Array[UnitStats] = []
+	var rare_pool: Array[UnitStats] = []
 	for entry in pool:
 		if entry == null:
 			continue
-		if entry.is_elite:
-			elite_pool.append(entry)
+		if entry.is_rare:
+			rare_pool.append(entry)
 		else:
 			normal_pool.append(entry)
-	# 一个普通怪都没配就退回整池（否则会抽不出人）
+	# 一个普通怪都没配就退回整池（否则普通坑位抽不出人）
 	if normal_pool.is_empty():
 		normal_pool = pool
 
@@ -1926,40 +1992,58 @@ func _make_enemy_team() -> Array[UnitStats]:
 	# 上限 MAX_ENEMY_COUNT = 5：敌方战场只有 5 个站位，5 人队时就是 5 打 5。
 	var count := clampi(deployed_count(deployed) + randi_range(0, 1), 1, MAX_ENEMY_COUNT)
 	var scale: float = 1.0 + (difficulty - 1) * enemy_scale_per_map
-	# 精英：按「场次间隔」出场，而不是每场独立掷骰。
-	# 到点了就占掉一个随机坑位，然后重新掷下一轮的间隔（4~8 场）。
-	var elite_index := -1
-	if not elite_pool.is_empty() and count > 0:
-		_battles_since_elite += 1
-		if _battles_since_elite >= _elite_next_in:
-			elite_index = randi() % count
-			_battles_since_elite = 0
-			_elite_next_in = randi_range(elite_every_min, elite_every_max)
+
 	for i in count:
-		# **随机抽、允许重复**：以前是 pool[i % size] 顺次取，池子一旦比敌人数量多，
-		# 排在后面的就永远出不来（5 打 5 时第 6、7 种一次都不会登场）。
-		# 想"每场尽量不重复"就把下面这行换成先洗牌再取前 count 个。
+		# 每只怪**独立**掷两件事：
+		#   ① 5% 变成稀有怪（从该图稀有池里抽，比如八爪鱼）；
+		#   ② 15% 变成头领（名字后加「头领」，比如虾精头领、蟹怪头领）。
+		# 两个都中 = 稀有头领（八爪鱼头领）。一场里可能有多只头领，也可能一只都没有。
+		var is_rare := not rare_pool.is_empty() and randf() < rare_chance
+		var is_leader := randf() < leader_chance
+		# **随机抽、允许重复**：池子比敌人数量多时，排在后面的也能登场。
 		var base: UnitStats
-		if i == elite_index:
-			base = elite_pool[randi() % elite_pool.size()]
+		if is_rare:
+			base = rare_pool[randi() % rare_pool.size()]
 		else:
 			base = normal_pool[randi() % normal_pool.size()]
 		if base == null:
 			continue
 		var scaled := base.duplicate() as UnitStats
+		# 稀有度：数值倍率 + 爆率倍率 + 名字后缀。
+		var stat_mult := 1.0
+		var drop_mult := 1.0
+		var rarity_name := "普通"
+		if is_rare and is_leader:
+			stat_mult = rare_leader_stat_mult
+			drop_mult = rare_leader_drop_mult
+			rarity_name = "稀有头领"
+		elif is_rare:
+			stat_mult = rare_stat_mult
+			drop_mult = rare_drop_mult
+			rarity_name = "稀有"
+		elif is_leader:
+			stat_mult = leader_stat_mult
+			drop_mult = leader_drop_mult
+			rarity_name = "头领"
+		scaled.name = base.name + ("头领" if is_leader else "")
+		scaled.is_elite = is_leader
+		scaled.set_meta("rarity", rarity_name)
+		# 爆率：怪物自己配了就用它，否则用全局；再乘稀有度倍率，封顶 100%。
+		var base_chance := base.drop_chance if base.drop_chance >= 0.0 else drop_chance
+		scaled.drop_chance = clampf(base_chance * drop_mult, 0.0, 1.0)
 		# 敌人没有等级表，用"地图难度"当等级写进副本（dot 第一跳要用；1 级图 = 1 级）。
 		scaled.set_meta("level", maxi(1, int(round(difficulty))))
 		# 敌人也走同一套"基础属性 → 派生值"：.tres 里配 attributes，这里算成实际数值。
 		# 地图难度缩放作用在派生结果上（难度越高，敌人整体越强）。
 		var d := derived_stats(scaled)
-		scaled.health = maxf(1.0, float(d["hp"]) * scale)
-		scaled.damage = maxf(1.0, float(d["damage"]) * scale)
+		scaled.health = maxf(1.0, float(d["hp"]) * scale * stat_mult)
+		scaled.damage = maxf(1.0, float(d["damage"]) * scale * stat_mult)
 		scaled.mana = float(d["mana"])
-		scaled.defense = float(d["defense"])
+		scaled.defense = float(d["defense"]) * stat_mult
 		scaled.speed = maxf(1.0, float(d["speed"]))
 		scaled.dodge = float(d["dodge"])
-		scaled.spell_damage = float(d["spell_damage"])
-		scaled.spell_defense = float(d["spell_defense"])
+		scaled.spell_damage = float(d["spell_damage"]) * stat_mult
+		scaled.spell_defense = float(d["spell_defense"]) * stat_mult
 		scaled.crit_rate = float(d["crit_rate"])
 		scaled.crit_damage_bonus = float(d["crit_damage_bonus"])
 		scaled.seal_hit = float(d["seal_hit"])
@@ -1988,9 +2072,10 @@ const DROP_TYPE_DIRS := [
 ]
 
 
-## 每场胜利掷一次。地图等级向下取到最近的 10 级装备档位。
-func roll_drop_equipment(map_level: int) -> ItemEquipment:
-	if drop_chance <= 0.0 or randf() > drop_chance:
+## 每只怪掷一次（chance < 0 时退回全局 drop_chance）。地图等级向下取到最近的 10 级装备档位。
+func roll_drop_equipment(map_level: int, chance := -1.0) -> ItemEquipment:
+	var p := drop_chance if chance < 0.0 else chance
+	if p <= 0.0 or randf() > p:
 		return null
 	var tier := _roll_drop_tier()
 	var equipment_level := map_level - posmod(map_level, 10)

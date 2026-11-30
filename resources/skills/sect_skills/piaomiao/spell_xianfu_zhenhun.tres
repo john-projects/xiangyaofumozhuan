@@ -1,0 +1,33 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" uid="uid://sbgbq3puamij" path="res://resources/skills/skill_data.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/sprites/skills/sects/piaomiao/xianfu_zhenhun_icon.png" id="sect_icon"]
+[ext_resource type="PackedScene" path="res://scenes/effects/sect/piaomiao/xianfu_zhenhun.tscn" id="sect_frames"]
+
+[resource]
+script = ExtResource("1_script")
+id = "xianfu_zhenhun"
+display_name = "仙府镇魂"
+description = "必中强控：镇压单个敌人 2 回合，使其无法行动（无视抗封，冷却 5）。"
+mana_cost = 20.0
+power = 0.000
+crit_bonus = 0.0
+target_mode = 0
+sect_id = "piaomiao"
+sect_skill_key = "xianfu_zhenhun"
+max_targets = 1
+cooldown = 5
+seal_chance = 1.00
+seal_turns = 2
+seal_ignore_resist = true
+tint = Color(0.9, 0.8, 1.0, 1)
+hit_particles = 16
+screen_shake = 8.0
+icon = ExtResource("sect_icon")
+hit_effect_scene = ExtResource("sect_frames")
+hit_effect_center = true
+hit_effect_per_hit = false
+hit_effect_per_target = false
+hit_effect_on_ground = false
+instant_hit = true
+burst_scale = 1.0

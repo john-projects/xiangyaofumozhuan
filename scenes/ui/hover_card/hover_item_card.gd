@@ -30,6 +30,8 @@
 extends Panel
 class_name HoverItemCard
 
+const EquipmentSlot := preload("res://scenes/ui/equipment_slot.gd")
+
 # 旧：@export var item: ItemWeapon: set = _set_item
 # 类型放宽到 ItemBase，这样武器和被动道具能共用同一张提示卡
 ## 要展示的道具数据。用 setter 形式（set = _set_item）：TooltipManager 只要 `card.set("item", data)`
@@ -38,15 +40,17 @@ class_name HoverItemCard
 ## 变量名必须是 "item"：TooltipManager 登记时写死的属性名就是 &"item"。
 @export var item: ItemBase: set = _set_item
 
-## 四个 % 前缀节点都是 unique_name_in_owner（.tscn 里勾了"访问为唯一名称"），
+## % 前缀节点都是 unique_name_in_owner（.tscn 里勾了"访问为唯一名称"），
 ## 用 % 取值不受父子层级调整影响。
 ## item_desc 是 RichTextLabel，直接吃 ItemBase.get_description() 返回的 BBCode 串
 ## （各子类自己实现：武器拼伤害/冷却/射程/暴击，被动拼加减属性）。
 ## ── 节点引用 ──────────────────────────────────────────────────────────────
+@onready var icon_frame: PanelContainer = %IconFrame
 @onready var item_icon: TextureRect = %ItemIcon
 @onready var item_name: Label = %ItemName
 @onready var item_type: RichTextLabel = %ItemType
 @onready var item_desc: RichTextLabel = %ItemDesc
+@onready var _description_top := item_desc.position.y
 @onready var content_margin: MarginContainer = $MarginContainer
 
 ## item 的 setter：把道具数据灌进卡片。
@@ -54,7 +58,7 @@ class_name HoverItemCard
 ##   也就是说"清空提示"不是传 null 给它，而是调 TooltipManager.hide_tip()）。
 ## 返回值：无。
 ## 副作用：
-##   · 写四个子控件，底板使用场景里的统一样式；
+##   · 更新标题、图标和说明，底板使用场景里的统一样式；
 ##   · 不 emit 信号、不改 Global 的任何字段。
 ## 时序：被 TooltipManager._bind() 在"卡片已 add_child、但可能还没显示"时调用，
 ##   所以这里只准备内容，可见性与位置由 TooltipManager 决定。
@@ -68,10 +72,14 @@ func _set_item(value: ItemBase) -> void:
 	# 这里直接返回就不会去访问 value 的字段（老版本 hover_card.gd 少了这一步，会报错）。
 	if value == null:
 		return
-	item_icon.texture = value.item_icon
+	var tier_color := ItemBase.tier_color(value.item_tier)
+	item_icon.texture = EquipmentSlot.icon_for(value.item_icon)
+	icon_frame.visible = item_icon.texture != null
+	if icon_frame.visible:
+		icon_frame.add_theme_stylebox_override("panel", EquipmentSlot.outline(tier_color))
 	item_name.text = value.item_name
-	# 装备名按品质上色（原来是单独一行「品质：橙色品质」，太占地方）
-	item_name.add_theme_color_override("font_color", ItemBase.tier_color(int(value.item_tier)))
+	item_name.add_theme_color_override("font_color", tier_color)
+	var details: Array[String] = []
 	var slot_type: int = value.get_equip_type()
 	if slot_type != ItemBase.EquipType.NONE:
 		var shown := ItemBase.equip_type_name(slot_type)
@@ -82,19 +90,20 @@ func _set_item(value: ItemBase) -> void:
 				var detail := ItemEquipment.weapon_type_name(eq.weapon_type)
 				if not detail.is_empty():
 					shown = detail
-		var lines: Array[String] = ["【部位】%s" % shown]
-		if value is ItemEquipment:
-			var e := value as ItemEquipment
-			lines.append("【装备条件】等级 %d" % e.req_level)
-			if not e.req_characters.is_empty():
-				lines.append("【装备角色】%s" % e.req_characters)
-		item_type.text = "\n".join(lines)
+		details.append("【部位】%s" % shown)
 	else:
-		item_type.text = "【%s】" % ItemBase.item_type_name(value.item_type)
+		details.append("【%s】" % ItemBase.item_type_name(value.item_type))
 	if value is ItemEquipment:
+		details.append("【装备条件】等级 %d" % value.req_level)
+		if not value.req_characters.is_empty():
+			details.append("【装备角色】%s" % value.req_characters)
+		details.append("【品质】[color=#%s]%s[/color]" % [tier_color.to_html(false), ItemBase.tier_name(value.item_tier)])
 		var stat_font_size := item_desc.get_theme_font_size("normal_font_size") + 2
 		item_desc.text = value.get_equipment_description(stat_font_size)
 	else:
 		item_desc.text = value.get_description()
+	item_type.text = "\n".join(details)
+	item_type.size.y = item_type.get_content_height()
+	item_desc.position.y = maxf(_description_top, item_type.position.y + item_type.size.y + 6.0)
 	item_desc.size.y = item_desc.get_content_height()
 	size.y = item_desc.position.y + item_desc.size.y + content_margin.get_minimum_size().y

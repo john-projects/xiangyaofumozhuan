@@ -1,7 +1,8 @@
 [gd_resource type="Resource" script_class="SkillData" format=3]
 
 [ext_resource type="Script" uid="uid://sbgbq3puamij" path="res://resources/skills/skill_data.gd" id="1_oy7tw"]
-[ext_resource type="PackedScene" path="res://scenes/effects/skill_seq/piaomiao_jianzhi_v2_hit.tscn" id="9_hit"]
+[ext_resource type="Texture2D" path="res://assets/sprites/skills/sects/piaomiao/piaomiao_jianzhi_icon.png" id="sect_icon"]
+[ext_resource type="PackedScene" path="res://scenes/effects/skill_seq/piaomiao_jianzhi_v2_hit.tscn" id="original_9_hit"]
 
 [resource]
 script = ExtResource("1_oy7tw")
@@ -21,8 +22,9 @@ projectile_speed = 1350.0
 tint = Color(1, 0.72, 0.92, 1)
 hit_particles = 0
 screen_shake = 4.0
+icon = ExtResource("sect_icon")
 burst_scale = 1.0
-target_effect_scene = ExtResource("9_hit")
+target_effect_scene = ExtResource("original_9_hit")
 hit_effect_per_target = false
 hit_effect_center = false
 hit_effect_on_ground = true

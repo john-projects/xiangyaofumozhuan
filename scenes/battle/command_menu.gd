@@ -6,6 +6,9 @@ extends Panel
 class_name CommandMenu
 
 const Paper := preload("res://styles/paper_ui.gd")
+const SectVisuals := preload("res://scenes/effects/sect/sect_visuals.gd")
+const SKILL_SLOT_SIZE := 60.0
+const PANEL_PADDING := 32.0
 
 ## 指令菜单：主菜单 + 技能二级菜单；只负责显示与发信号，具体行为由 Battle 决定。
 
@@ -21,8 +24,13 @@ signal skill_selected(skill: SkillData)
 @onready var title_label: Label = %TitleLabel
 ## 主菜单按钮容器。
 @onready var main_buttons: VBoxContainer = %MainButtons
-## 技能按钮容器（每次打开技能页都清空重建）。6 门结构法术多，用两列网格。
+## 技能图标容器（每次打开技能页都清空重建）。
 @onready var skill_buttons: GridContainer = %SkillButtons
+@onready var _skill_detail: PanelContainer = %SkillDetail
+@onready var _skill_name: Label = %SkillName
+@onready var _skill_description: Label = %SkillDescription
+@onready var _skill_cost: Label = %SkillCost
+@onready var _skill_status: Label = %SkillStatus
 ## 五个主菜单按钮；绑定时用 bind() 附带指令标识。
 @onready var attack_button: Button = %AttackButton
 ## “法术”按钮：打开技能页，不直接发信号；disabled 在 open_for() 里按有无技能设置。
@@ -38,6 +46,7 @@ signal skill_selected(skill: SkillData)
 
 ## 当前为谁打开（open_for 写、close 清 null）。普通引用，单位被释放不会自动变 null。
 var _unit: BattleUnit
+var _detail_button: Button
 
 # ── 跨回合记忆：上回合玩家选了什么 ──
 ## 上回合选中的一级指令（默认攻击）。
@@ -59,6 +68,11 @@ func _ready() -> void:
 	for button in main_buttons.get_children():
 		_style_command_button(button)
 	_style_command_button(back_button)
+	Paper.bind_panel(_skill_detail, &"PanelContainer", Vector4(14, 12, 14, 12))
+	Paper.bind(_skill_status, func():
+		_skill_status.add_theme_color_override("font_color", Paper.tone(Paper.VERMILION)))
+	_skill_detail.minimum_size_changed.connect(_skill_detail.reset_size)
+	_skill_detail.resized.connect(_place_skill_detail)
 	$VBox.minimum_size_changed.connect(_fit_height)
 	attack_button.pressed.connect(_on_main_pressed.bind(&"attack"))
 	# "法术"按钮单独接线：它要打开二级菜单，而不是直接发指令信号。
@@ -118,17 +132,18 @@ func open_for(unit: BattleUnit) -> void:
 ## 面板贴右下角，主菜单与法术页各按自己的内容高度展开。
 func _fit_height() -> void:
 	var column := $VBox as VBoxContainer
-	var height := column.get_combined_minimum_size().y + 32.0
+	var height := column.get_combined_minimum_size().y + PANEL_PADDING
 	offset_top = offset_bottom - height
 
 
-## 法术页要把面板拉宽：6 门法术两列排，168px 宽会挤成一列半。
 const PANEL_WIDTH_MAIN := 168.0
-const PANEL_WIDTH_SKILLS := 360.0
 
 
 func _set_wide(wide: bool) -> void:
-	offset_left = offset_right - (PANEL_WIDTH_SKILLS if wide else PANEL_WIDTH_MAIN)
+	var columns := skill_buttons.columns
+	var gap := skill_buttons.get_theme_constant(&"h_separation")
+	var skill_width := columns * SKILL_SLOT_SIZE + (columns - 1) * gap + PANEL_PADDING
+	offset_left = offset_right - (skill_width if wide else PANEL_WIDTH_MAIN)
 	_fit_height()
 
 
@@ -139,6 +154,7 @@ func _style_command_button(button: Button) -> void:
 
 ## 关闭菜单：hide() + _unit = null。不重置可见性、不发信号，下次 open_for() 会重新归位。
 func close() -> void:
+	_hide_skill_detail()
 	hide()
 	_unit = null
 
@@ -148,6 +164,7 @@ func close() -> void:
 ## 切到主菜单视图（隐藏技能页与返回按钮）。不动整个 Panel 的显隐，那是 open_for()/close() 的事。
 ## 从技能页返回时不发信号，Battle 不知道玩家点过返回（state 仍是 COMMAND，这是对的）。
 func _show_main() -> void:
+	_hide_skill_detail()
 	main_buttons.visible = true
 	skill_buttons.visible = false
 	back_button.visible = false
@@ -231,6 +248,7 @@ func _open_skills() -> void:
 func _build_skill_page(focus_skill: SkillData) -> void:
 	if _unit == null:
 		return
+	_hide_skill_detail()
 	_set_wide(true)
 	for child in skill_buttons.get_children():
 		skill_buttons.remove_child(child)
@@ -248,6 +266,7 @@ func _build_skill_page(focus_skill: SkillData) -> void:
 		var empty := Label.new()
 		empty.text = "（没有可用技能）"
 		empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		empty.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		skill_buttons.add_child(empty)
 
 	main_buttons.visible = false
@@ -285,32 +304,90 @@ func _focus_command(command: StringName) -> void:
 	_focus_first(main_buttons.get_children())
 
 
-## 造一个技能按钮：只显示“技能名 + 状态后缀”。
-## 后缀优先冷却、其次蓝不够；可用性用 can_use_skill()。
-## ⚠ 不再显示蓝耗数字（"蓝6"）—— 蓝耗已经统一成 5，写出来只是噪音。
-## 副作用：接 pressed → _on_skill_pressed.bind(skill)，只读 _unit 数据；必须在 _unit 有效时调用。
+## 法术只在格子里显示图标，名称、效果和不可用原因放在浮卡里。
 func _make_skill_button(skill: SkillData) -> Button:
 	var button := Button.new()
-	var suffix := ""
-	var cd := _unit.cooldown_left(skill)
-	if cd > 0:
-		suffix = "  冷却%d" % cd
-	elif _unit.mp < skill.mana_cost:
-		suffix = "  蓝不够"
-	button.text = "%s%s" % [skill.display_name, suffix]
-	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	button.clip_text = true
-	button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	button.tooltip_text = button.text
 	_style_command_button(button)
-	button.custom_minimum_size = Vector2(0, 46)
-	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	button.add_theme_font_size_override("font_size", 20)
+	button.custom_minimum_size = Vector2.ONE * SKILL_SLOT_SIZE
+	button.accessibility_name = skill.display_name
+	button.accessibility_description = skill.description
 	button.disabled = not _unit.can_use_skill(skill)
+	button.icon = skill.icon
+	button.expand_icon = true
+	button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	button.add_theme_constant_override("icon_max_width", 44)
+	button.add_theme_color_override("icon_disabled_color", Color(1.0, 1.0, 1.0, 0.42))
+	if skill.icon == null:
+		var seal := Label.new()
+		seal.text = skill.display_name.left(2)
+		seal.theme_type_variation = &"PaperSeal"
+		seal.add_theme_font_size_override("font_size", 15)
+		seal.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		seal.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		seal.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		seal.modulate.a = 0.42 if button.disabled else 1.0
+		button.add_child(seal)
+		seal.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		seal.offset_left = 9.0
+		seal.offset_top = 9.0
+		seal.offset_right = -9.0
+		seal.offset_bottom = -9.0
+	if _unit.sect_cooldown_refunds.erase(skill.id):
+		SectVisuals.play(button, SectVisuals.REFUND, Vector2.ONE * SKILL_SLOT_SIZE * 0.5, 0.25)
 	button.set_meta("skill", skill)
-	# bind(skill)：pressed 信号无参数，bind 的值会作为第一个参数传给 _on_skill_pressed。
+	button.mouse_entered.connect(_show_skill_detail.bind(button))
+	button.focus_entered.connect(_show_skill_detail.bind(button))
+	button.mouse_exited.connect(_reconcile_skill_detail, CONNECT_DEFERRED)
+	button.focus_exited.connect(_reconcile_skill_detail, CONNECT_DEFERRED)
 	button.pressed.connect(_on_skill_pressed.bind(skill))
 	return button
+
+
+func _show_skill_detail(button: Button) -> void:
+	if not is_visible_in_tree() or not skill_buttons.visible or _unit == null \
+			or button == null or button.get_parent() != skill_buttons:
+		_hide_skill_detail()
+		return
+	_detail_button = button
+	var skill := button.get_meta("skill") as SkillData
+	_skill_name.text = skill.display_name
+	_skill_description.text = skill.description
+	_skill_description.visible = not skill.description.is_empty()
+	_skill_cost.text = "消耗 %s 点魔法" % Global.format_stat(skill.mana_cost)
+	if skill.cooldown > 0:
+		_skill_cost.text += "　冷却 %d 回合" % skill.cooldown
+	var status := ""
+	var cooldown_left := _unit.cooldown_left(skill)
+	if _unit.has_status("silence"):
+		status = "当前无法施法"
+	elif cooldown_left > 0:
+		status = "冷却还剩 %d 回合" % cooldown_left
+	elif _unit.mp < skill.mana_cost:
+		status = "魔法不足"
+	_skill_status.text = status
+	_skill_status.visible = not status.is_empty()
+	_skill_detail.reset_size()
+	_place_skill_detail()
+	_skill_detail.show()
+
+
+func _reconcile_skill_detail() -> void:
+	if not is_instance_valid(_detail_button):
+		return
+	var hovered := get_viewport().gui_get_hovered_control() as Button
+	var focused := get_viewport().gui_get_focus_owner() as Button
+	if _detail_button == hovered or _detail_button == focused:
+		return
+	_show_skill_detail(focused if focused != null and focused.get_parent() == skill_buttons else hovered)
+
+
+func _place_skill_detail() -> void:
+	_skill_detail.position.x = -_skill_detail.size.x - 10.0
+
+
+func _hide_skill_detail() -> void:
+	_detail_button = null
+	_skill_detail.hide()
 
 
 # ── 按钮回调（把 UI 事件翻译成信号）──

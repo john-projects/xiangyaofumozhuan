@@ -1,25 +1,30 @@
 [gd_resource type="Resource" script_class="SkillData" format=3 uid="uid://bfj86ymh4mmuh"]
 
 [ext_resource type="Script" uid="uid://sbgbq3puamij" path="res://resources/skills/skill_data.gd" id="1_vstts"]
-[ext_resource type="PackedScene" path="res://scenes/effects/taixu/renjian_heyi.tscn" id="2_fx"]
-[ext_resource type="PackedScene" path="res://scenes/effects/skill_seq/renjian_heyi_seq.tscn" id="9_seq"]
+[ext_resource type="Texture2D" path="res://assets/sprites/skills/sects/taixu/renjian_heyi_icon.png" id="sect_icon"]
+[ext_resource type="PackedScene" path="res://scenes/effects/skill_seq/renjian_heyi_seq.tscn" id="original_9_seq"]
+[ext_resource type="PackedScene" path="res://scenes/effects/taixu/renjian_heyi.tscn" id="original_2_fx"]
 
 [resource]
 script = ExtResource("1_vstts")
 id = "renjian_heyi"
 display_name = "人剑合一"
-description = "人剑合一：3 回合内自身暴击率提升（随技能等级成长）。"
+description = "3 回合内提升物攻与暴击，期间剑法无视 15% 防御。"
 mana_cost = 5.0
 power = 0.0
 crit_bonus = 0.0
 target_mode = 2
 sect_id = "taixu"
 sect_skill_key = "renjian_heyi"
-buff_stat = "crit_rate"
+buff_stat = "physical_damage_pct"
 buff_value = 15.0
+buff_stat2 = "ignore_defense"
+buff_value2 = 15.0
 buff_per_level = 0.0
+buff_per_level2 = 0.0
 buff_turns = 3
 tint = Color(0.85, 0.95, 1, 1)
-target_effect_scene = ExtResource("9_seq")
-screen_effect_scene = ExtResource("2_fx")
+icon = ExtResource("sect_icon")
+target_effect_scene = ExtResource("original_9_seq")
+screen_effect_scene = ExtResource("original_2_fx")
 instant_hit = true

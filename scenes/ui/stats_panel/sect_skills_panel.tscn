@@ -1,0 +1,348 @@
+[gd_scene format=3]
+
+[ext_resource type="Theme" path="res://styles/paper_theme.tres" id="1_paper"]
+[ext_resource type="Script" path="res://scenes/ui/stats_panel/sect_skills_panel.gd" id="2_script"]
+
+[sub_resource type="ButtonGroup" id="ButtonGroup_skill_pages"]
+resource_local_to_scene = true
+
+[node name="SectSkillsPanel" type="Control"]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme = ExtResource("1_paper")
+script = ExtResource("2_script")
+
+[node name="Tabs" type="VBoxContainer" parent="."]
+z_index = 1
+layout_mode = 1
+offset_left = 668.0
+offset_top = 91.0
+offset_right = 710.0
+offset_bottom = 401.0
+mouse_filter = 2
+theme_override_constants/separation = 2
+
+[node name="SectTab" type="Button" parent="Tabs"]
+unique_name_in_owner = true
+accessibility_name = "师门技能"
+custom_minimum_size = Vector2(42, 102)
+layout_mode = 2
+theme_override_font_sizes/font_size = 17
+toggle_mode = true
+button_pressed = true
+button_group = SubResource("ButtonGroup_skill_pages")
+text = "师\n门\n技\n能"
+
+[node name="TrainingTab" type="Button" parent="Tabs"]
+unique_name_in_owner = true
+accessibility_name = "修炼技能"
+custom_minimum_size = Vector2(42, 102)
+layout_mode = 2
+theme_override_font_sizes/font_size = 17
+toggle_mode = true
+button_group = SubResource("ButtonGroup_skill_pages")
+text = "修\n炼\n技\n能"
+
+[node name="OtherTab" type="Button" parent="Tabs"]
+unique_name_in_owner = true
+accessibility_name = "其他技能"
+custom_minimum_size = Vector2(42, 102)
+layout_mode = 2
+theme_override_font_sizes/font_size = 17
+toggle_mode = true
+button_group = SubResource("ButtonGroup_skill_pages")
+text = "其\n他\n技\n能"
+
+[node name="Frame" type="Panel" parent="."]
+clip_contents = true
+layout_mode = 1
+offset_left = 710.0
+offset_top = 16.0
+offset_right = 1372.0
+offset_bottom = 796.0
+
+[node name="Margin" type="MarginContainer" parent="Frame"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 20
+theme_override_constants/margin_top = 16
+theme_override_constants/margin_right = 20
+theme_override_constants/margin_bottom = 16
+
+[node name="Content" type="VBoxContainer" parent="Frame/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Title" type="Label" parent="Frame/Margin/Content"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 30
+text = "师门技能"
+
+[node name="Pages" type="VBoxContainer" parent="Frame/Margin/Content"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="SectPage" type="VBoxContainer" parent="Frame/Margin/Content/Pages"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 12
+
+[node name="Columns" type="HBoxContainer" parent="Frame/Margin/Content/Pages/SectPage"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+size_flags_stretch_ratio = 1.22
+theme_override_constants/separation = 12
+
+[node name="SkillCard" type="PanelContainer" parent="Frame/Margin/Content/Pages/SectPage/Columns"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+
+[node name="Left" type="VBoxContainer" parent="Frame/Margin/Content/Pages/SectPage/Columns/SkillCard"]
+layout_mode = 2
+theme_override_constants/separation = 5
+
+[node name="Header" type="HBoxContainer" parent="Frame/Margin/Content/Pages/SectPage/Columns/SkillCard/Left"]
+layout_mode = 2
+
+[node name="Name" type="Label" parent="Frame/Margin/Content/Pages/SectPage/Columns/SkillCard/Left/Header"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 17
+text = "技能名称"
+size_flags_horizontal = 3
+
+[node name="Level" type="Label" parent="Frame/Margin/Content/Pages/SectPage/Columns/SkillCard/Left/Header"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 17
+text = "等级"
+custom_minimum_size = Vector2(74, 0)
+horizontal_alignment = 2
+
+[node name="Rule" type="HSeparator" parent="Frame/Margin/Content/Pages/SectPage/Columns/SkillCard/Left"]
+layout_mode = 2
+
+[node name="SkillScroll" type="ScrollContainer" parent="Frame/Margin/Content/Pages/SectPage/Columns/SkillCard/Left"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+follow_focus = true
+
+[node name="Skills" type="VBoxContainer" parent="Frame/Margin/Content/Pages/SectPage/Columns/SkillCard/Left/SkillScroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 7
+
+[node name="SpellCard" type="PanelContainer" parent="Frame/Margin/Content/Pages/SectPage/Columns"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+
+[node name="SpellContent" type="VBoxContainer" parent="Frame/Margin/Content/Pages/SectPage/Columns/SpellCard"]
+layout_mode = 2
+theme_override_constants/separation = 5
+
+[node name="SpellsTitle" type="Label" parent="Frame/Margin/Content/Pages/SectPage/Columns/SpellCard/SpellContent"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 17
+text = "相关法术"
+
+[node name="Rule" type="HSeparator" parent="Frame/Margin/Content/Pages/SectPage/Columns/SpellCard/SpellContent"]
+layout_mode = 2
+
+[node name="SpellScroll" type="ScrollContainer" parent="Frame/Margin/Content/Pages/SectPage/Columns/SpellCard/SpellContent"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+follow_focus = true
+
+[node name="Spells" type="VBoxContainer" parent="Frame/Margin/Content/Pages/SectPage/Columns/SpellCard/SpellContent/SpellScroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 5
+
+[node name="DetailCard" type="PanelContainer" parent="Frame/Margin/Content/Pages/SectPage"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+size_flags_stretch_ratio = 0.78
+
+[node name="DetailContent" type="VBoxContainer" parent="Frame/Margin/Content/Pages/SectPage/DetailCard"]
+layout_mode = 2
+theme_override_constants/separation = 5
+
+[node name="DetailTitle" type="Label" parent="Frame/Margin/Content/Pages/SectPage/DetailCard/DetailContent"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 22
+text = "技能说明"
+
+[node name="DetailScroll" type="ScrollContainer" parent="Frame/Margin/Content/Pages/SectPage/DetailCard/DetailContent"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+follow_focus = true
+
+[node name="Description" type="Label" parent="Frame/Margin/Content/Pages/SectPage/DetailCard/DetailContent/DetailScroll"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/line_spacing = 6
+theme_override_font_sizes/font_size = 22
+text = ""
+size_flags_horizontal = 3
+autowrap_mode = 3
+
+[node name="FooterRule" type="HSeparator" parent="Frame/Margin/Content/Pages/SectPage"]
+layout_mode = 2
+
+[node name="Wallet" type="GridContainer" parent="Frame/Margin/Content/Pages/SectPage"]
+layout_mode = 2
+columns = 4
+theme_override_constants/h_separation = 10
+theme_override_constants/v_separation = 5
+
+[node name="Exp" type="Label" parent="Frame/Margin/Content/Pages/SectPage/Wallet"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "可用经验"
+custom_minimum_size = Vector2(114, 0)
+
+[node name="OwnedExp" type="Label" parent="Frame/Margin/Content/Pages/SectPage/Wallet"]
+unique_name_in_owner = true
+theme_type_variation = &"PaperName"
+custom_minimum_size = Vector2(0, 29)
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "—"
+size_flags_horizontal = 3
+horizontal_alignment = 2
+vertical_alignment = 1
+
+[node name="ExpCost" type="Label" parent="Frame/Margin/Content/Pages/SectPage/Wallet"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "升级所需经验"
+custom_minimum_size = Vector2(114, 0)
+
+[node name="NeedExp" type="Label" parent="Frame/Margin/Content/Pages/SectPage/Wallet"]
+unique_name_in_owner = true
+theme_type_variation = &"PaperName"
+custom_minimum_size = Vector2(0, 29)
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "—"
+size_flags_horizontal = 3
+horizontal_alignment = 2
+vertical_alignment = 1
+
+[node name="Coins" type="Label" parent="Frame/Margin/Content/Pages/SectPage/Wallet"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "可用金币"
+custom_minimum_size = Vector2(114, 0)
+
+[node name="OwnedCoins" type="Label" parent="Frame/Margin/Content/Pages/SectPage/Wallet"]
+unique_name_in_owner = true
+theme_type_variation = &"PaperName"
+custom_minimum_size = Vector2(0, 29)
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "—"
+size_flags_horizontal = 3
+horizontal_alignment = 2
+vertical_alignment = 1
+
+[node name="CoinsCost" type="Label" parent="Frame/Margin/Content/Pages/SectPage/Wallet"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "升级所需金币"
+custom_minimum_size = Vector2(114, 0)
+
+[node name="NeedCoins" type="Label" parent="Frame/Margin/Content/Pages/SectPage/Wallet"]
+unique_name_in_owner = true
+theme_type_variation = &"PaperName"
+custom_minimum_size = Vector2(0, 29)
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "—"
+size_flags_horizontal = 3
+horizontal_alignment = 2
+vertical_alignment = 1
+
+[node name="Status" type="Label" parent="Frame/Margin/Content/Pages/SectPage"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 24)
+layout_mode = 2
+theme_override_font_sizes/font_size = 17
+autowrap_mode = 3
+
+[node name="SecondaryPage" type="PanelContainer" parent="Frame/Margin/Content/Pages"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="SecondaryScroll" type="ScrollContainer" parent="Frame/Margin/Content/Pages/SecondaryPage"]
+unique_name_in_owner = true
+layout_mode = 2
+horizontal_scroll_mode = 0
+
+[node name="SecondaryItems" type="VBoxContainer" parent="Frame/Margin/Content/Pages/SecondaryPage/SecondaryScroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 8
+
+[node name="Footer" type="HBoxContainer" parent="Frame/Margin/Content"]
+layout_mode = 2
+theme_override_constants/separation = 10
+alignment = 2
+
+[node name="Upgrade" type="Button" parent="Frame/Margin/Content/Footer"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(95, 42)
+layout_mode = 2
+theme_type_variation = &"PaperPrimary"
+theme_override_font_sizes/font_size = 19
+text = "升级"
+
+[node name="UpgradeMany" type="Button" parent="Frame/Margin/Content/Footer"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(114, 42)
+layout_mode = 2
+theme_override_font_sizes/font_size = 19
+text = "升级10次"
+
+[node name="Back" type="Button" parent="Frame/Margin/Content/Footer"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(90, 42)
+layout_mode = 2
+theme_override_font_sizes/font_size = 19
+text = "返回"
+
+[node name="TabSurface" type="Node2D" parent="."]

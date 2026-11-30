@@ -1,8 +1,8 @@
 [gd_resource type="Resource" script_class="SkillData" format=3 uid="uid://bm2taakxreicv"]
 
 [ext_resource type="Script" uid="uid://sbgbq3puamij" path="res://resources/skills/skill_data.gd" id="1_knp7q"]
-[ext_resource type="PackedScene" path="res://scenes/effects/wanyao/yaowu_miman.tscn" id="2_fx"]
-[ext_resource type="PackedScene" path="res://scenes/effects/skill_seq/yaowu_miman_seq.tscn" id="9_seq"]
+[ext_resource type="Texture2D" path="res://assets/sprites/skills/sects/wanyao/yaowu_miman_icon.png" id="sect_icon"]
+[ext_resource type="PackedScene" path="res://scenes/effects/skill_seq/yaowu_miman_seq.tscn" id="original_9_seq"]
 
 [resource]
 script = ExtResource("1_knp7q")
@@ -20,11 +20,12 @@ fixed_damage = true
 flat_damage = 10.0
 flat_per_level = 1.3
 dot_turns = 3
-dot_percent = 0.1
+dot_percent = 0.05
 tint = Color(0.6, 1, 0.7, 1)
+icon = ExtResource("sect_icon")
 hit_effect_on_ground = true
 burst_scale = 1.6
-screen_effect_scene = ExtResource("9_seq")
+screen_effect_scene = ExtResource("original_9_seq")
 hit_effect_per_target = false
 hit_effect_center = false
 instant_hit = true

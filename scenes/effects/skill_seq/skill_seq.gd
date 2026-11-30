@@ -33,6 +33,8 @@ signal finished
 @export var scale_mul := 1.4
 ## true = 一进场景树就自己播（给 screen_effect_scene 用，Battle 不会替它调 play()）。
 @export var autoplay := false
+## 帧图以目标阵型中心绘制，覆盖范围随在场人数调整。
+@export var fit_formation := false
 ## 全屏播放时的最小覆盖半径（半宽、半高，像素）。
 ## 为什么需要：覆盖范围是"从锚点量到最远的单位"，而两个锚点在阵型里的纵向位置不同 ——
 ##   敌方锚点 Back2(-500,-350) 在阵型**最上面**，半高 = 350 + pad；
@@ -173,6 +175,13 @@ func fit_units(units: Array, anchor := Vector2.INF, pad := 120.0) -> void:
 		mx = mx.max(p)
 		n += 1
 	if n == 0:
+		return
+
+	if fit_formation:
+		global_position = (mn + mx) * 0.5 - Vector2(0, 56)
+		var frame_size := Vector2(sheet.get_size()) / Vector2(cols, rows) * scale_mul
+		var coverage := mx - mn + Vector2(300, 230)
+		scale = Vector2.ONE * maxf(1.1, maxf(coverage.x / frame_size.x, coverage.y / frame_size.y))
 		return
 
 	# 原点：优先用传进来的锚点（Back2），否则退回阵型中心

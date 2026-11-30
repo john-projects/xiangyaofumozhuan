@@ -1,0 +1,36 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" uid="uid://sbgbq3puamij" path="res://resources/skills/skill_data.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/sprites/skills/sects/wanyao/lingjia_huxin_icon.png" id="sect_icon"]
+[ext_resource type="PackedScene" path="res://scenes/effects/sect/wanyao/lingjia_huxin.tscn" id="sect_frames"]
+
+[resource]
+script = ExtResource("1_script")
+id = "lingjia_huxin"
+display_name = "灵甲护心"
+description = "为全体队友提升物防与法防 3 回合。"
+mana_cost = 12.0
+power = 0.0
+crit_bonus = 0.0
+target_mode = 2
+sect_id = "wanyao"
+sect_skill_key = "lingjia_huxin"
+max_targets = 1
+cooldown = 3
+buff_stat = "defense"
+buff_value = 100.0
+buff_turns = 3
+buff_stat2 = "spell_defense"
+buff_value2 = 100.0
+buff_all_allies = true
+tint = Color(0.65, 0.9, 0.7, 1)
+hit_particles = 20
+screen_shake = 3.0
+icon = ExtResource("sect_icon")
+target_effect_scene = ExtResource("sect_frames")
+hit_effect_center = false
+hit_effect_per_hit = false
+hit_effect_per_target = false
+hit_effect_on_ground = true
+instant_hit = true
+burst_scale = 1.0

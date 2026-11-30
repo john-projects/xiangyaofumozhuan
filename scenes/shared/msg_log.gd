@@ -173,11 +173,6 @@ func clear() -> void:
 
 ## 按消息内容挑一个颜色（调用方不用传，自动判定）。
 func _color_for(text: String) -> Color:
-	if text.contains("掉落") or text.contains("装备"):
-		for tier in TIER_INK:
-			if text.contains("（%s）" % tier) or text.contains("(%s)" % tier):
-				return Color(CN_COLORS[TIER_INK[tier]])
-
 	if text.contains("胜利") or text.begins_with("开始自动巡逻"):
 		return Color(CN_COLORS["绿色"])
 	if text.contains("失败") or text.contains("无法") or text.contains("不足"):
@@ -211,7 +206,6 @@ const CN_COLORS := {
 	"白色": "#433123",
 	"灰色": "#695844",
 }
-const TIER_INK := {"白": "白色", "蓝": "蓝色", "紫": "紫色", "粉": "粉色", "橙": "橙色"}
 
 
 ## 把中文颜色标签转成当前皮肤对应的 BBCode 色值。
@@ -236,6 +230,8 @@ func _has_cn_tag(text: String) -> bool:
 func _bbcode_for(text: String) -> String:
 	if _has_cn_tag(text):
 		return _to_bbcode(text)
+	if text.contains("[color="):
+		return text
 	var c := Paper.tone(_color_for(text))
 	return "[color=#%s]%s[/color]" % [c.to_html(false), text]
 

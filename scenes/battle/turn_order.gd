@@ -7,6 +7,7 @@ extends Panel
 class_name TurnOrder
 
 const Paper := preload("res://styles/paper_ui.gd")
+const SectVisuals := preload("res://scenes/effects/sect/sect_visuals.gd")
 
 ## 出手顺序条：当前出手者在最右，头像下方的色标区分阵营和当前出手者。
 
@@ -133,6 +134,13 @@ func set_round(n: int) -> void:
 		round_number.text = str(n)
 
 
+func show_sect_priority(unit: BattleUnit) -> void:
+	for entry in icons.get_children():
+		if entry.get_meta("unit", null) == unit:
+			SectVisuals.play(entry, SectVisuals.PRIORITY, PORTRAIT_SIZE * 0.5, 0.27)
+			return
+
+
 ## 第一、二格之间的左向箭头（纯装饰，不占点击区域）。
 func _make_arrow() -> Control:
 	var arrow := Label.new()
@@ -174,6 +182,7 @@ func _make_round_divider() -> Control:
 ## 头像保持统一尺寸，阵营色标放在头像下方。
 func _make_icon(unit: BattleUnit, is_current: bool) -> Control:
 	var entry := VBoxContainer.new()
+	entry.set_meta("unit", unit)
 	entry.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	entry.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	entry.add_theme_constant_override("separation", 3)

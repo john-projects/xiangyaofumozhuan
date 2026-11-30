@@ -106,6 +106,6 @@ static func to_bbcode(text: String) -> String:
 			tagged = true
 			out = out.replace("[%s]" % cn, "[color=%s]" % CN_COLORS[cn])
 		out = out.replace("[/%s]" % cn, "[/color]")
-	if tagged:
+	if tagged or out.contains("[color="):
 		return out
 	return "[color=#%s]%s[/color]" % [TEXT_COLOR.to_html(false), text]

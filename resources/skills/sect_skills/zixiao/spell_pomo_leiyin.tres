@@ -1,0 +1,32 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" uid="uid://sbgbq3puamij" path="res://resources/skills/skill_data.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/sprites/skills/sects/zixiao/pomo_leiyin_icon.png" id="sect_icon"]
+[ext_resource type="PackedScene" path="res://scenes/effects/sect/zixiao/pomo_leiyin.tscn" id="sect_frames"]
+
+[resource]
+script = ExtResource("1_script")
+id = "pomo_leiyin"
+display_name = "破魔雷印"
+description = "雷法攻击单体，并驱散目标 1 个增益状态。"
+mana_cost = 8.0
+power = 1.200
+crit_bonus = 0.0
+target_mode = 0
+sect_id = "zixiao"
+sect_skill_key = "pomo_leiyin"
+max_targets = 1
+cooldown = 2
+damage_type = 1
+purge_count = 1
+tint = Color(0.8, 0.65, 1.0, 1)
+hit_particles = 24
+screen_shake = 8.0
+icon = ExtResource("sect_icon")
+hit_effect_scene = ExtResource("sect_frames")
+hit_effect_center = true
+hit_effect_per_hit = false
+hit_effect_per_target = false
+hit_effect_on_ground = false
+instant_hit = true
+burst_scale = 1.0

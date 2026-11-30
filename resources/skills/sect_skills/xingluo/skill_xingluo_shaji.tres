@@ -1,14 +1,14 @@
 [gd_resource type="Resource" script_class="SkillData" format=3 uid="uid://ckmbb6786krbj"]
 
 [ext_resource type="Script" uid="uid://sbgbq3puamij" path="res://resources/skills/skill_data.gd" id="1_ibscm"]
-[ext_resource type="PackedScene" path="res://scenes/effects/xingluo_shaji/xingluo_shaji_aura.tscn" id="2_shaji"]
-[ext_resource type="PackedScene" path="res://scenes/effects/skill_seq/xingluo_shaji_seq.tscn" id="9_seq"]
+[ext_resource type="Texture2D" path="res://assets/sprites/skills/sects/xingluo/xingluo_shaji_icon.png" id="sect_icon"]
+[ext_resource type="PackedScene" path="res://scenes/effects/skill_seq/xingluo_shaji_seq.tscn" id="original_9_seq"]
 
 [resource]
 script = ExtResource("1_ibscm")
 id = "xingluo_shaji"
 display_name = "星罗杀机"
-description = "3 回合内自身暴击伤害提升（随技能等级成长）。"
+description = "消耗 15% 最大气血，3 回合内暴伤 +50%、全伤害吸血 +25%。"
 mana_cost = 5.0
 power = 0.0
 crit_bonus = 0.0
@@ -16,10 +16,14 @@ target_mode = 2
 sect_id = "xingluo"
 sect_skill_key = "xingluo_shaji"
 buff_stat = "crit_damage_bonus"
-buff_value = 15.0
-buff_per_level = 1.0
+buff_value = 50.0
+buff_per_level = 0.0
+buff_stat2 = "lifesteal"
+buff_value2 = 25.0
 buff_turns = 3
+self_hp_cost_pct = 0.15
 tint = Color(0.95, 0.5, 0.85, 1)
 hit_particles = 20
-hit_effect_scene = ExtResource("9_seq")
+icon = ExtResource("sect_icon")
+hit_effect_scene = ExtResource("original_9_seq")
 burst_scale = 1.25

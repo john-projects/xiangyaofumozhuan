@@ -1,0 +1,35 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" uid="uid://sbgbq3puamij" path="res://resources/skills/skill_data.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/sprites/skills/sects/taixu/liuyun_bu_icon.png" id="sect_icon"]
+[ext_resource type="PackedScene" path="res://scenes/effects/sect/taixu/liuyun_bu.tscn" id="sect_frames"]
+
+[resource]
+script = ExtResource("1_script")
+id = "liuyun_bu"
+display_name = "流云步"
+description = "提升自身速度与闪避率 3 回合。"
+mana_cost = 8.0
+crit_bonus = 0.0
+target_mode = 2
+sect_id = "taixu"
+sect_skill_key = "liuyun_bu"
+max_targets = 1
+cooldown = 2
+buff_stat = "speed"
+buff_value = 30.0
+buff_stat2 = "evade"
+buff_value2 = 15.0
+buff_per_level2 = 0.0
+buff_turns = 3
+tint = Color(0.75, 0.92, 1.0, 1)
+hit_particles = 24
+screen_shake = 6.0
+icon = ExtResource("sect_icon")
+target_effect_scene = ExtResource("sect_frames")
+hit_effect_center = false
+hit_effect_per_hit = false
+hit_effect_per_target = false
+hit_effect_on_ground = true
+instant_hit = true
+burst_scale = 1.0

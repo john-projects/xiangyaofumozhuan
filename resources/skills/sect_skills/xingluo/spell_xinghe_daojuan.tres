@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" uid="uid://sbgbq3puamij" path="res://resources/skills/skill_data.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/sprites/skills/sects/xingluo/xinghe_daojuan_icon.png" id="sect_icon"]
+[ext_resource type="PackedScene" path="res://scenes/effects/sect/xingluo/xinghe_daojuan.tscn" id="sect_frames"]
+
+[resource]
+script = ExtResource("1_script")
+id = "xinghe_daojuan"
+display_name = "星河倒卷"
+description = "对全体敌人造成物理伤害，自身气血越低伤害越高（最高 +60%）。"
+mana_cost = 16.0
+power = 1.200
+crit_bonus = 0.0
+target_mode = 1
+sect_id = "xingluo"
+sect_skill_key = "xinghe_daojuan"
+max_targets = 5
+cooldown = 3
+self_hp_missing_bonus = 0.60
+tint = Color(0.85, 0.4, 0.8, 1)
+hit_particles = 24
+screen_shake = 10.0
+icon = ExtResource("sect_icon")
+screen_effect_scene = ExtResource("sect_frames")
+hit_effect_center = false
+hit_effect_per_hit = false
+hit_effect_per_target = false
+hit_effect_on_ground = false
+instant_hit = true
+burst_scale = 1.0

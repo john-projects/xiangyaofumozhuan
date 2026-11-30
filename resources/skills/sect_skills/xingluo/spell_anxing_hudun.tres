@@ -1,0 +1,35 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" uid="uid://sbgbq3puamij" path="res://resources/skills/skill_data.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/sprites/skills/sects/xingluo/anxing_hudun_icon.png" id="sect_icon"]
+[ext_resource type="PackedScene" path="res://scenes/effects/sect/xingluo/anxing_hudun.tscn" id="sect_frames"]
+
+[resource]
+script = ExtResource("1_script")
+id = "anxing_hudun"
+display_name = "暗星护盾"
+description = "自身获得暗星护盾 2 回合，受击时 30% 概率反击并叠 1 层星蚀。"
+mana_cost = 10.0
+power = 0.000
+crit_bonus = 0.0
+target_mode = 2
+sect_id = "xingluo"
+sect_skill_key = "anxing_hudun"
+max_targets = 1
+cooldown = 3
+shield_value = 200.0
+shield_turns = 2
+buff_stat = "counter"
+buff_value = 30.0
+buff_turns = 2
+tint = Color(0.6, 0.35, 0.8, 1)
+hit_particles = 24
+screen_shake = 6.0
+icon = ExtResource("sect_icon")
+target_effect_scene = ExtResource("sect_frames")
+hit_effect_center = false
+hit_effect_per_hit = false
+hit_effect_per_target = false
+hit_effect_on_ground = true
+instant_hit = true
+burst_scale = 1.0

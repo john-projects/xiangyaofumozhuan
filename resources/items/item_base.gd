@@ -39,7 +39,7 @@ enum EquipType{
 ## 只做展示，不参与任何数值计算。
 @export var item_flavor: String = ""
 
-@export var item_tier: Global.UpgradeTier    # 稀有度（COMMON=0 / RARE=1 / EPIC=2 / LEGENDARY=3）。只影响描边颜色，不直接改数值
+@export var item_tier: Global.UpgradeTier    # 品质，存档与装备资源共用 0～4 的下标。
 @export var item_type: ItemType              # 道具大类，见上面的 ItemType 注释（新资源一律填 EQUIPMENT）
 @export var item_cost: int                   # 商店售价（单位：金币，常见 20~60）。0 表示非卖品；卖出时按 75% 向下取整返还
 ## 能穿到哪个装备栏，见 EquipType。默认 NONE = 不能装备（材料 / 消耗品都保持默认）。
@@ -47,13 +47,21 @@ enum EquipType{
 @export var equip_type: EquipType = EquipType.NONE
 
 
-## 品质 → 颜色（0 白 / 1 蓝 / 2 紫 / 3 粉 / 4 橙）。提示卡用它给装备名上色。
-const TIER_COLORS_HEX := ["#d8d8d8", "#5aa9ff", "#b46bff", "#ff7bd0", "#ff9f3a"]
+## 品质显示顺序与 Global.UpgradeTier 一致。
+const TIER_NAMES := ["普通", "精良", "优秀", "史诗", "传说"]
+const TIER_COLORS := [
+	Color("#ffffff"), Color("#0070dd"), Color("#a335ee"), Color("#ff2e4c"), Color("#ff8000"),
+]
 
 
 ## 品质下标 → Color。越界会被夹到 0~4，所以老资源存了奇怪的数也不会崩。
 static func tier_color(tier: int) -> Color:
-	return Color(TIER_COLORS_HEX[clampi(tier, 0, 4)])
+	return TIER_COLORS[clampi(tier, 0, TIER_COLORS.size() - 1)]
+
+
+static func tier_name(tier: int) -> String:
+	return TIER_NAMES[clampi(tier, 0, TIER_NAMES.size() - 1)]
+
 
 ## 返回 BBCode 富文本描述，供 RichTextLabel.set_text() 直接使用（支持 [color=...]、[code] 等标签）。
 ## 基类返回空串：描述长什么样由子类决定（ItemEquipment 拼攻击/防御/生命/暴击/速度/格挡）；纯函数，无副作用。

@@ -10,11 +10,11 @@ extends RefCounted
 
 ## 各品质：光色 / 强度 / 粒子数 / 速度
 const TIER_FX := [
-	{"color": Color(1.00, 1.00, 1.00), "strength": 0.0, "amount": 0, "speed": 0.0},
-	{"color": Color(0.35, 0.66, 1.00), "strength": 0.9, "amount": 30, "speed": 1.5},
-	{"color": Color(0.71, 0.42, 1.00), "strength": 0.9, "amount": 30, "speed": 1.5},
-	{"color": Color(1.00, 0.48, 0.82), "strength": 0.9, "amount": 30, "speed": 1.5},
-	{"color": Color(1.00, 0.62, 0.23), "strength": 0.9, "amount": 30, "speed": 1.5},
+	{"color": ItemBase.TIER_COLORS[0], "strength": 0.0, "amount": 0, "speed": 0.0},
+	{"color": ItemBase.TIER_COLORS[1], "strength": 0.9, "amount": 30, "speed": 1.5},
+	{"color": ItemBase.TIER_COLORS[2], "strength": 0.9, "amount": 30, "speed": 1.5},
+	{"color": ItemBase.TIER_COLORS[3], "strength": 0.9, "amount": 30, "speed": 1.5},
+	{"color": ItemBase.TIER_COLORS[4], "strength": 0.9, "amount": 30, "speed": 1.5},
 ]
 
 const GLOW_SHADER := "res://scenes/characters/weapon_glow.gdshader"

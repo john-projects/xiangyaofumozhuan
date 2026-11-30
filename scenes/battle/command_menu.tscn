@@ -114,8 +114,8 @@ text = "逃跑"
 unique_name_in_owner = true
 visible = false
 layout_mode = 2
-columns = 2
-theme_override_constants/h_separation = 10
+columns = 5
+theme_override_constants/h_separation = 8
 theme_override_constants/v_separation = 8
 
 [node name="BackButton" type="Button" parent="VBox"]
@@ -126,3 +126,41 @@ custom_minimum_size = Vector2(0, 42)
 layout_mode = 2
 theme_override_font_sizes/font_size = 20
 text = "返回指令"
+
+[node name="SkillDetail" type="PanelContainer" parent="."]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(324, 0)
+layout_mode = 0
+offset_right = 324.0
+mouse_filter = 2
+
+[node name="Details" type="VBoxContainer" parent="SkillDetail"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 7
+
+[node name="SkillName" type="Label" parent="SkillDetail/Details"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"PaperName"
+theme_override_font_sizes/font_size = 23
+autowrap_mode = 3
+
+[node name="SkillDescription" type="Label" parent="SkillDetail/Details"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 19
+autowrap_mode = 3
+
+[node name="SkillCost" type="Label" parent="SkillDetail/Details"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+autowrap_mode = 3
+
+[node name="SkillStatus" type="Label" parent="SkillDetail/Details"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+autowrap_mode = 3

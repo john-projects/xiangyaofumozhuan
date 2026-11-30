@@ -1,0 +1,36 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" uid="uid://sbgbq3puamij" path="res://resources/skills/skill_data.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/sprites/skills/sects/zixiao/jiuxiao_shenlei_icon.png" id="sect_icon"]
+[ext_resource type="PackedScene" path="res://scenes/effects/sect/zixiao/jiuxiao_shenlei.tscn" id="sect_frames"]
+
+[resource]
+script = ExtResource("1_script")
+id = "jiuxiao_shenlei"
+display_name = "九霄神雷劫"
+description = "引动九霄天劫轰击全体，造成巨额法伤并附加 2 回合「感电」持续掉血（冷却 4）。"
+mana_cost = 20.0
+power = 1.400
+crit_bonus = 0.0
+target_mode = 1
+sect_id = "zixiao"
+sect_skill_key = "jiuxiao_shenlei"
+max_targets = 5
+cooldown = 4
+damage_type = 1
+dot_turns = 2
+dot_percent = 0.050
+dot_first_level = 0.0
+dot_first_skill = 0.0
+dot_first_damage = 0.0
+tint = Color(0.55, 0.4, 1.0, 1)
+hit_particles = 24
+screen_shake = 14.0
+icon = ExtResource("sect_icon")
+screen_effect_scene = ExtResource("sect_frames")
+hit_effect_center = false
+hit_effect_per_hit = false
+hit_effect_per_target = false
+hit_effect_on_ground = false
+instant_hit = true
+burst_scale = 1.0

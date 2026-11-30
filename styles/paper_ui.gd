@@ -157,11 +157,3 @@ static func add_portrait_wash(frame: Control) -> void:
 	wash.offset_top = 3
 	wash.offset_right = -3
 	wash.offset_bottom = -3
-
-
-static func quality_fill(tier_color: Color, weight: float) -> Color:
-	return tone(PAPER).lerp(Color(tone(tier_color), 1.0), weight)
-
-
-static func quality_edge(tier_color: Color) -> Color:
-	return tone(SOFT_INK).lerp(Color(tone(tier_color), 1.0), 0.55)

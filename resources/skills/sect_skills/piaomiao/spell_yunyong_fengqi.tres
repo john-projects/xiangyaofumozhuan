@@ -1,0 +1,35 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" uid="uid://sbgbq3puamij" path="res://resources/skills/skill_data.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/sprites/skills/sects/piaomiao/yunyong_fengqi_icon.png" id="sect_icon"]
+[ext_resource type="PackedScene" path="res://scenes/effects/sect/piaomiao/yunyong_fengqi.tscn" id="sect_frames"]
+
+[resource]
+script = ExtResource("1_script")
+id = "yunyong_fengqi"
+display_name = "云涌风起"
+description = "对单体造成高额固定伤害，并降低其速度 2 回合。"
+mana_cost = 10.0
+power = 0.000
+crit_bonus = 0.0
+target_mode = 0
+sect_id = "piaomiao"
+sect_skill_key = "yunyong_fengqi"
+max_targets = 1
+fixed_damage = true
+flat_damage = 24.0
+flat_per_level = 2.20
+debuff_stat = "speed"
+debuff_value = -50.0
+debuff_turns = 2
+tint = Color(0.75, 0.85, 1.0, 1)
+hit_particles = 16
+screen_shake = 4.0
+icon = ExtResource("sect_icon")
+hit_effect_scene = ExtResource("sect_frames")
+hit_effect_center = true
+hit_effect_per_hit = false
+hit_effect_per_target = false
+hit_effect_on_ground = false
+instant_hit = true
+burst_scale = 1.0

@@ -1,0 +1,35 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" uid="uid://sbgbq3puamij" path="res://resources/skills/skill_data.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/sprites/skills/sects/taixu/hengsao_qianjun_icon.png" id="sect_icon"]
+[ext_resource type="PackedScene" path="res://scenes/effects/skill_seq/taixu_shenjian_seq.tscn" id="original_9_seq"]
+
+[resource]
+script = ExtResource("1_script")
+id = "hengsao_qianjun"
+display_name = "横扫千军"
+description = "消耗 10% 气血，对单个目标连续 3 次斩击，每段暴击率递增；用后虚弱 1 回合。"
+mana_cost = 10.0
+crit_bonus = 0.0
+target_mode = 0
+sect_id = "taixu"
+sect_skill_key = "hengsao_qianjun"
+max_targets = 1
+cooldown = 2
+self_hp_cost_pct = 0.10
+self_weak_turns = 1
+hits = 3
+hit_power = Array[float]([0.80, 1.00, 1.20])
+crit_bonus = 0.0
+crit_bonus_per_hit = 0.10
+tint = Color(1.0, 0.7, 0.4, 1)
+hit_particles = 24
+screen_shake = 8.0
+icon = ExtResource("sect_icon")
+hit_effect_center = true
+hit_effect_per_target = false
+instant_hit = true
+hit_effect_scene = ExtResource("original_9_seq")
+hit_effect_on_ground = true
+hit_effect_per_hit = true
+burst_scale = 2.2

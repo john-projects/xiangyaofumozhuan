@@ -1,0 +1,33 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" uid="uid://sbgbq3puamij" path="res://resources/skills/skill_data.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/sprites/skills/sects/xingluo/suixing_mieshi_icon.png" id="sect_icon"]
+[ext_resource type="PackedScene" path="res://scenes/effects/sect/xingluo/suixing_mieshi.tscn" id="sect_frames"]
+
+[resource]
+script = ExtResource("1_script")
+id = "suixing_mieshi"
+display_name = "碎星灭世诀"
+description = "引爆全场星蚀，对全体造成巨额物理伤害（每层 +30%），总伤害 20% 转护盾（冷却 4）。"
+mana_cost = 20.0
+power = 1.500
+crit_bonus = 0.0
+target_mode = 1
+sect_id = "xingluo"
+sect_skill_key = "suixing_mieshi"
+max_targets = 5
+cooldown = 4
+detonate_marks = true
+detonate_bonus = 0.30
+shield_from_damage_pct = 0.20
+tint = Color(0.95, 0.35, 0.7, 1)
+hit_particles = 24
+screen_shake = 14.0
+icon = ExtResource("sect_icon")
+screen_effect_scene = ExtResource("sect_frames")
+hit_effect_center = false
+hit_effect_per_hit = false
+hit_effect_per_target = false
+hit_effect_on_ground = false
+instant_hit = true
+burst_scale = 1.0

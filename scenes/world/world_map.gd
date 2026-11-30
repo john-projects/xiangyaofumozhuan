@@ -186,6 +186,8 @@ var _leader_name_label: Label = null
 var _companions: Array[Node2D] = []
 ## 队长的面包屑轨迹：索引 0 = 最新。跟随者按固定间隔取点，于是自然排成一列而不是叠在一起。
 var _trail: Array[Vector2] = []
+## 每个跟随者连续多少秒没挪动（用于判定"卡住"并落回轨迹点）。
+var _companion_stuck: Array[float] = []
 ## 上一个记录进轨迹的位置（避免原地抖动也一直塞点）。
 var _last_trail_pos := Vector2.INF
 ## 顶部要飘的结算文案（例如"战斗胜利！获得 40 金币"）。空字符串 = 不显示。
@@ -1072,6 +1074,7 @@ func _rebuild_companions(formation: Dictionary = {}) -> void:
 		if is_instance_valid(node):
 			node.queue_free()
 	_companions.clear()
+	_companion_stuck.clear()
 
 	var positions: Dictionary = {}
 	var previous_leader: Vector2 = saved.get("leader", Vector2.INF)
@@ -1273,22 +1276,65 @@ func _update_companions(delta: float) -> void:
 	if _companions.is_empty() or _trail.is_empty():
 		return
 	var weight := 1.0 - exp(-COMPANION_FOLLOW_SPEED * delta)
+	if _companion_stuck.size() != _companions.size():
+		_companion_stuck.resize(_companions.size())
+		_companion_stuck.fill(0.0)
 	for i in _companions.size():
 		var node := _companions[i]
 		if not is_instance_valid(node):
 			continue
 		var target: Vector2 = _trail[mini((i + 1) * TRAIL_STEP, _trail.size() - 1)]
 		var before := node.position
+		var moved := false
 		if _can_place_companion(before):
-			var next := _walk_destination(before, (target - before) * weight)
-			if _can_place_companion(next):
+			var step_vec := (target - before) * weight
+			var next := _walk_destination(before, step_vec)
+			if _can_place_companion(next) and not next.is_equal_approx(before):
 				node.position = next
+				moved = true
+			elif before.distance_to(target) > 6.0:
+				# 直线被石头/栅栏挡住：向四周探一步，挑一个离目标更近且能走的方向。
+				# 只靠 _walk_destination 的轴滑动绕不过大块障碍，会让队友原地踏步。
+				var probe := _steer_companion(before, target, maxf(4.0, step_vec.length()))
+				if not probe.is_equal_approx(before):
+					node.position = probe
+					moved = true
 		else:
+			# 已经站进障碍里（换图/读档）：直接落回轨迹点。
 			node.position = target
-		var moved := node.position - before
+			moved = true
+		if moved:
+			_companion_stuck[i] = 0.0
+		elif before.distance_to(target) <= 6.0:
+			# 已经站在目标点上（只是没动），不算卡住。
+			_companion_stuck[i] = 0.0
+		else:
+			_companion_stuck[i] += delta
+			# 绕不出去就落回队长走过的点（轨迹点一定可走），避免永久卡死。
+			if _companion_stuck[i] > 0.6 and before.distance_to(target) > 6.0:
+				node.position = target
+				_companion_stuck[i] = 0.0
+		var moved_vec := node.position - before
 		var sprite := node.get_node_or_null(^"Sprite") as Sprite2D
-		if sprite != null and sprite.visible and absf(moved.x) > 0.05:
-			sprite.flip_h = moved.x < 0.0
+		if sprite != null and sprite.visible and absf(moved_vec.x) > 0.05:
+			sprite.flip_h = moved_vec.x < 0.0
+
+
+## 跟随者被挡住时的"绕行探测"：16 个方向各走一小步，取离目标最近的一步。
+## 只接受比原地更接近目标的候选，避免在障碍前左右抖。
+func _steer_companion(start: Vector2, target: Vector2, step_len: float) -> Vector2:
+	var best := start
+	var best_dist := start.distance_to(target)
+	for i in 16:
+		var direction := Vector2.from_angle(i * TAU / 16.0)
+		var candidate := _walk_destination(start, direction * step_len)
+		if candidate.is_equal_approx(start) or not _can_place_companion(candidate):
+			continue
+		var dist := candidate.distance_to(target)
+		if dist < best_dist - 0.01:
+			best = candidate
+			best_dist = dist
+	return best
 
 
 # ── 交互 ──
@@ -1330,13 +1376,17 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 
 	if _stats_open:
-		# 属性面板和背包互相独立：C / Esc 只收属性面板，B 单独开关背包。
-		# ⚠ 排在 _bag_open 前面：两个都开着时 B 归这里管，否则会变成背包抢着关自己。
-		if event.is_action_pressed("ui_cancel") or _is_stats_key(event):
+		var skills_open := _stats_panel.is_skill_panel_open()
+		if event.is_action_pressed("ui_cancel") and skills_open:
+			_stats_panel.close_skill_panel()
+			get_viewport().set_input_as_handled()
+		elif event.is_action_pressed("ui_cancel") or _is_stats_key(event):
 			_close_stats()
 			get_viewport().set_input_as_handled()
 		elif _is_bag_key(event):
 			_toggle_bag_with_stats()
+			get_viewport().set_input_as_handled()
+		elif skills_open and _overlay_nav(event):
 			get_viewport().set_input_as_handled()
 		return
 
@@ -1470,9 +1520,11 @@ func _setup_overlays() -> void:
 	# 属性面板贴左下角、背包贴右下角，所以两者可以同屏、各自都能点。
 	_stats_panel = STATS_PANEL_SCENE.instantiate() as StatsPanel
 	ui_layer.add_child(_stats_panel)
+	_stats_panel.set_bag_frame(_bag_panel.get_node(^"Panel") as Control)
 	_stats_panel.character_view_changed.connect(_on_stats_character_view_changed)
 	# 点「＋」加属性点：只重设焦点环（点数花完后「＋」置灰、要退出环），不抢焦点
 	_stats_panel.points_spent.connect(_on_stats_points_spent)
+	_stats_panel.skill_panel_changed.connect(_on_stats_skill_panel_changed)
 	# 手动升级（面板里点「升级」）→ 顶部弹一条提示
 	_stats_panel.level_up_reported.connect(show_toast)
 	# 属性面板上半部分点已穿的装备栏 = 脱下。和背包同一个人（两边同步），所以直接复用那条通路。
@@ -1508,9 +1560,9 @@ func _open_bag(from_menu := false, as_companion := false) -> void:
 	_bag_panel.reset_view()       # 重新打开时先看队长（买卖引起的重建不会重置，见 show_bag 说明）
 	_bag_panel.set_slot_focus_enabled(true)
 	_rebuild_bag()
-	# 属性面板也开着时：让两个窗口一样高（背包先算过尺寸，这里取它的实际高度）
+	# 属性面板已打开时，背包沿用当前展示的角色。
 	if _stats_open:
-		_stats_panel.set_linked_height(_bag_panel.panel_height())
+		_bag_panel.show_character(_stats_panel.current_character())
 	_set_focus_ring(_combined_ring())
 
 
@@ -1526,9 +1578,6 @@ func _close_bag() -> void:
 	_bag_with_shop = false
 	TooltipManager.hide_tip()
 	_bag_panel.hide()
-	if _stats_open:
-		# 背包收起来后属性面板**保持一样高**（高度锚点还在，没必要缩一下再弹回来）
-		_stats_panel.set_linked_height(_bag_panel.panel_height())
 	_set_focus_ring(_combined_ring())
 	if _bag_from_menu:
 		_bag_from_menu = false
@@ -1536,15 +1585,13 @@ func _close_bag() -> void:
 
 
 ## 打开角色属性面板。参数 from_menu 语义同 _open_bag（关掉时退回菜单）。
-## 不会自动打开背包（C 只开属性面板）；若背包已开着，则对齐到背包当前看的人与高度，左右并排。
+## C 只打开属性面板，若背包已经打开则同步展示的角色。
 func _open_stats(from_menu := false) -> void:
 	_stats_open = true
 	_stats_from_menu = from_menu
 	if from_menu:
 		_pause_menu.hide()
 		_menu_open = false        # 菜单确实不显示了，状态位要跟着诚实（关闭时由 _close_stats 再弹回来）
-	# 高度始终对齐"背包该有的高度"，单开时和并排时一样高。
-	_stats_panel.set_linked_height(_bag_panel.refresh_panel_height())
 	_stats_panel.show_stats(_party)
 	if _bag_open:
 		# 背包先开着的话，属性面板跟着它看同一个人
@@ -1579,6 +1626,7 @@ func _on_menu_stats_requested() -> void:
 ## 关闭属性面板回游戏（Esc / C 都走这里）。背包若还开着就留着，两个窗口独立。
 ## 若这次是从菜单进来的，顺手把菜单弹回来。
 func _close_stats() -> void:
+	_stats_panel.close_skill_panel()
 	_stats_open = false
 	TooltipManager.hide_tip()
 	_stats_panel.hide()
@@ -1592,12 +1640,14 @@ func _close_stats() -> void:
 func _on_bag_character_view_changed(character: UnitStats) -> void:
 	if _stats_open:
 		_stats_panel.show_character(character)
+		_set_focus_ring(_combined_ring(), false)
 
 
 ## 属性面板换了"看谁" → 背包跟着切，保证"看谁"和"穿给谁"永远同一个人。
 func _on_stats_character_view_changed(character: UnitStats) -> void:
 	if _bag_open:
 		_bag_panel.show_character(character)
+	_set_focus_ring(_combined_ring(), false)
 
 
 ## 属性面板点了一次「＋」：只更新焦点环数组，不 grab 焦点（否则每点一下焦点就跳回 ◀，没法连点）。
@@ -1605,6 +1655,12 @@ func _on_stats_character_view_changed(character: UnitStats) -> void:
 func _on_stats_points_spent() -> void:
 	if _stats_open and _stats_panel != null:
 		_focus_ring = _combined_ring()
+
+
+func _on_stats_skill_panel_changed() -> void:
+	_set_focus_ring(_combined_ring(), false)
+	if _bag_open:
+		_bag_panel.refresh_coins()
 
 
 ## 按当前背包内容重建方格（打开时调；买卖/合成成功后也可以再调）。

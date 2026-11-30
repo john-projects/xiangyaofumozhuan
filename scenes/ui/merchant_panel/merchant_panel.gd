@@ -2,6 +2,7 @@ extends Control
 class_name MerchantPanel
 
 const Paper := preload("res://styles/paper_ui.gd")
+const EquipmentSlot := preload("res://scenes/ui/equipment_slot.gd")
 
 ## 商人面板：把装备（ItemBase / ItemEquipment）摆成方格卖（MapNPC.Action.SELL_WEAPONS 用）。
 ##
@@ -31,12 +32,13 @@ const VISIBLE_ROWS := 10
 const TOTAL_ROWS := 20
 ## 货架总格数（= GRID_COLUMNS × TOTAL_ROWS）。
 const SHELF_SLOTS := GRID_COLUMNS * TOTAL_ROWS
-## 格子间距（横纵都用它，尺寸能按格数精确算出来）。
-const GRID_SEPARATION := 10
-## 格子边长（像素）。84 是按 1920×1080 反推的：10 行 = 10×84 + 9×10 = 930，能塞进 1080。
-const SLOT_SIZE := 84.0
-## 角标高度（价格 / 已持有），也是图标往上让位的量。
+const GRID_SEPARATION_X := 10
+const GRID_SEPARATION_Y := 6
+## 格子宽高（像素），高度包含底部价格行。
+const SLOT_SIZE := Vector2(84.0, 88.0)
+## 角标高度及底边留白。
 const TAG_HEIGHT := 20.0
+const TAG_BOTTOM_INSET := 2.0
 
 ## 窗口离屏幕右边/下边的留白。
 const WINDOW_MARGIN := 16.0
@@ -112,8 +114,8 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hide()
 	grid.columns = GRID_COLUMNS
-	grid.add_theme_constant_override("h_separation", GRID_SEPARATION)
-	grid.add_theme_constant_override("v_separation", GRID_SEPARATION)
+	grid.add_theme_constant_override("h_separation", GRID_SEPARATION_X)
+	grid.add_theme_constant_override("v_separation", GRID_SEPARATION_Y)
 	if confirm_box != null:
 		confirm_box.hide()
 		if confirm_buy_button != null:
@@ -438,20 +440,12 @@ func _set_shelf_focus_enabled(enabled: bool) -> void:
 func _make_slot(item: ItemBase, coins: int, owned: Array[ItemBase]) -> Button:
 	var slot := Button.new()
 	slot.name = "Slot"
-	slot.custom_minimum_size = Vector2(SLOT_SIZE, SLOT_SIZE)
+	slot.custom_minimum_size = SLOT_SIZE
 	slot.focus_mode = Control.FOCUS_ALL
-	slot.icon = item.item_icon
+	slot.icon = EquipmentSlot.icon_for(item.item_icon)
 	slot.expand_icon = true
 	slot.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	# 描边跟稀有度走（和背包、提示卡一套配色；TIER_COLORS 是 Global 上的只读常量）
-	var tier_color: Color = Global.TIER_COLORS.get(item.item_tier, Paper.PALE_EDGE)
-	# 底色也跟品质走：同一色相、极低透明度，让每档一眼能分出来又不压住图标
-	var tier_bg := Paper.quality_fill(tier_color, 0.24)
-	var tier_bg_hover := Paper.quality_fill(tier_color, 0.39)
-	slot.add_theme_stylebox_override("normal", _slot_style(Paper.quality_edge(tier_color), tier_bg))
-	slot.add_theme_stylebox_override("hover", _slot_style(Paper.quality_edge(tier_color), tier_bg_hover))
-	slot.add_theme_stylebox_override("focus", _slot_style(Paper.VERMILION, Paper.quality_fill(tier_color, 0.42)))
-	slot.add_theme_stylebox_override("pressed", _slot_style(Paper.VERMILION, Paper.quality_fill(tier_color, 0.55)))
+	EquipmentSlot.apply_quality_style(slot, item.item_tier, TAG_HEIGHT + TAG_BOTTOM_INSET)
 
 	var reason := GameRoot.item_can_buy(item, coins, owned)
 	# 价格角标（右下角）。金币不够时仍标红，但现在**不置灰格子** ——
@@ -478,9 +472,11 @@ func _make_slot(item: ItemBase, coins: int, owned: Array[ItemBase]) -> Button:
 func _make_empty_slot() -> Button:
 	var slot := Button.new()
 	slot.name = "EmptySlot"
-	slot.custom_minimum_size = Vector2(SLOT_SIZE, SLOT_SIZE)
+	slot.custom_minimum_size = SLOT_SIZE
 	slot.disabled = true
-	slot.add_theme_stylebox_override("disabled", _slot_style(Paper.PALE_EDGE, Paper.INSET))
+	var style := EquipmentSlot.style(Paper.PALE_EDGE, Paper.INSET)
+	style.content_margin_bottom = TAG_HEIGHT + TAG_BOTTOM_INSET
+	slot.add_theme_stylebox_override("disabled", style)
 	return slot
 
 
@@ -515,25 +511,9 @@ func _make_tag(text: String, is_owned: bool, affordable: bool) -> Label:
 		tag.offset_right = -3.0
 		tag.anchor_top = 1.0
 		tag.anchor_bottom = 1.0
-		tag.offset_top = -(TAG_HEIGHT + 3.0)
-		tag.offset_bottom = -3.0
+		tag.offset_top = -(TAG_HEIGHT + TAG_BOTTOM_INSET)
+		tag.offset_bottom = -TAG_BOTTOM_INSET
 	return tag
-
-
-## 格子的方形描边样式（和背包格子同一套观感）。
-## 参数：border 描边色（按稀有度；置灰时是半透明白）；bg 底色（压面板深色背景）。
-## 底部特意留出 TAG_HEIGHT 的 content_margin，免得 expand_icon 撑满后图标被价格角标压住。
-func _slot_style(border: Color, bg: Color) -> StyleBoxFlat:
-	var style := StyleBoxFlat.new()
-	style.bg_color = Paper.tone(bg)
-	style.border_color = Paper.tone(border)
-	style.set_border_width_all(2)
-	style.set_corner_radius_all(6)
-	style.content_margin_left = 8
-	style.content_margin_right = 8
-	style.content_margin_top = 6
-	style.content_margin_bottom = int(TAG_HEIGHT) + 4
-	return style
 
 
 ## 角标的底色样式（深色半透明 + 圆角，保证压在任何图标上都看得清）。
@@ -567,16 +547,18 @@ func _apply_window_geometry() -> void:
 	var view := get_viewport_rect().size
 	var fixed := HEADER_ROW_HEIGHT \
 			+ VBOX_SEPARATION * 2.0 + WINDOW_PADDING_V * 2.0 + WINDOW_MARGIN * 2.0
-	var row_height := SLOT_SIZE + GRID_SEPARATION
+	var row_height := SLOT_SIZE.y + GRID_SEPARATION_Y
 	var rows := VISIBLE_ROWS
 	if scroll != null:
-		var rows_budget := int(floor((view.y - fixed + GRID_SEPARATION) / row_height))
+		var rows_budget := int(floor((view.y - fixed + GRID_SEPARATION_Y) / row_height))
 		rows = clampi(rows_budget, 1, VISIBLE_ROWS)
-		scroll.custom_minimum_size.y = rows * SLOT_SIZE + (rows - 1) * GRID_SEPARATION
+	var shelf_height := rows * row_height - GRID_SEPARATION_Y
+	if scroll != null:
+		scroll.custom_minimum_size.y = shelf_height
 	_window_size = Vector2(
-			GRID_COLUMNS * SLOT_SIZE + (GRID_COLUMNS - 1) * GRID_SEPARATION
+			GRID_COLUMNS * SLOT_SIZE.x + (GRID_COLUMNS - 1) * GRID_SEPARATION_X
 			+ SCROLLBAR_ALLOWANCE + WINDOW_PADDING * 2.0,
-			fixed - WINDOW_MARGIN * 2.0 + rows * SLOT_SIZE + (rows - 1) * GRID_SEPARATION)
+			fixed - WINDOW_MARGIN * 2.0 + shelf_height)
 	# 锚到左下角：锚点 left=0 / top=1，offset 往右上"长"
 	panel.anchor_left = 0.0
 	panel.anchor_top = 1.0

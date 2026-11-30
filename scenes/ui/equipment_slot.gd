@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Paper := preload("res://styles/paper_ui.gd")
+const QUALITY_BORDER_WIDTH := 4
 
 static var _icons: Dictionary[Texture2D, Texture2D] = {}
 
@@ -57,12 +58,29 @@ static func update_type_label(label: Label, has_item: bool) -> void:
 	label.add_theme_constant_override("outline_size", 4 if has_item else 0)
 
 
-static func style(border: Color, background: Color) -> StyleBoxFlat:
+static func apply_quality_style(slot: Button, tier: int, bottom_margin: float = QUALITY_BORDER_WIDTH) -> void:
+	var border := ItemBase.tier_color(tier)
+	var pressed := outline(border.darkened(0.15), bottom_margin)
+	slot.add_theme_stylebox_override("normal", outline(border, bottom_margin))
+	slot.add_theme_stylebox_override("hover", outline(border.lightened(0.22), bottom_margin))
+	slot.add_theme_stylebox_override("focus", outline(border.lightened(0.45), bottom_margin))
+	slot.add_theme_stylebox_override("pressed", pressed)
+	slot.add_theme_stylebox_override("hover_pressed", pressed)
+
+
+static func outline(border: Color, bottom_margin: float = QUALITY_BORDER_WIDTH) -> StyleBoxFlat:
+	var box := style(border, Color.TRANSPARENT, QUALITY_BORDER_WIDTH)
+	box.draw_center = false
+	box.content_margin_bottom = bottom_margin
+	return box
+
+
+static func style(border: Color, background: Color, border_width := 2) -> StyleBoxFlat:
 	var box := StyleBoxFlat.new()
 	box.bg_color = Paper.tone(background)
 	box.border_color = Paper.tone(border)
-	box.set_border_width_all(2)
+	box.set_border_width_all(border_width)
 	box.set_corner_radius_all(6)
 	for side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
-		box.set_content_margin(side, 2)
+		box.set_content_margin(side, border_width)
 	return box

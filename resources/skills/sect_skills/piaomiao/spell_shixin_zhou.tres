@@ -1,0 +1,38 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" uid="uid://sbgbq3puamij" path="res://resources/skills/skill_data.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/sprites/skills/sects/piaomiao/shixin_zhou_icon.png" id="sect_icon"]
+[ext_resource type="PackedScene" path="res://scenes/effects/sect/piaomiao/shixin_zhou.tscn" id="sect_frames"]
+
+[resource]
+script = ExtResource("1_script")
+id = "shixin_zhou"
+display_name = "失心咒"
+description = "封印单体法术，同时降低其物防与法防 3 回合。"
+mana_cost = 10.0
+power = 0.000
+crit_bonus = 0.0
+target_mode = 0
+sect_id = "piaomiao"
+sect_skill_key = "shixin_zhou"
+max_targets = 1
+cooldown = 3
+silence_chance = 0.80
+silence_turns = 3
+debuff_stat = "defense"
+debuff_value = -120.0
+debuff_turns = 3
+debuff_stat2 = "spell_defense"
+debuff_value2 = -120.0
+debuff_turns2 = 3
+tint = Color(0.8, 0.7, 0.95, 1)
+hit_particles = 16
+screen_shake = 4.0
+icon = ExtResource("sect_icon")
+hit_effect_scene = ExtResource("sect_frames")
+hit_effect_center = true
+hit_effect_per_hit = false
+hit_effect_per_target = false
+hit_effect_on_ground = false
+instant_hit = true
+burst_scale = 1.0

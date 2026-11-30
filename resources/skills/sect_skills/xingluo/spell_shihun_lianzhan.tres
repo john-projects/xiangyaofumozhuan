@@ -1,0 +1,34 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" uid="uid://sbgbq3puamij" path="res://resources/skills/skill_data.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/sprites/skills/sects/xingluo/shihun_lianzhan_icon.png" id="sect_icon"]
+[ext_resource type="PackedScene" path="res://scenes/effects/sect/xingluo/shihun_lianzhan.tscn" id="sect_frames"]
+
+[resource]
+script = ExtResource("1_script")
+id = "shihun_lianzhan"
+display_name = "噬魂连斩"
+description = "单体 2 连；目标带星蚀时追加 1 次带 50% 吸血的魔爪重击。"
+mana_cost = 10.0
+power = 1.000
+crit_bonus = 0.0
+target_mode = 0
+sect_id = "xingluo"
+sect_skill_key = "shihun_lianzhan"
+max_targets = 1
+cooldown = 1
+hits = 2
+bonus_hit_if_marked = true
+bonus_hit_power = 0.80
+bonus_hit_lifesteal = 0.50
+tint = Color(0.9, 0.45, 0.75, 1)
+hit_particles = 24
+screen_shake = 6.0
+icon = ExtResource("sect_icon")
+hit_effect_scene = ExtResource("sect_frames")
+hit_effect_center = true
+hit_effect_per_hit = true
+hit_effect_per_target = false
+hit_effect_on_ground = false
+instant_hit = true
+burst_scale = 1.0

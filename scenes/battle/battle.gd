@@ -9,6 +9,7 @@ extends Node2D
 class_name Battle
 
 const Paper := preload("res://styles/paper_ui.gd")
+const SectVisuals := preload("res://scenes/effects/sect/sect_visuals.gd")
 
 ## 回合制战斗场景（梦幻西游式骨架）：状态机驱动，出手顺序每回合按 round_speed 重排。
 ## 直接 F6 可用 DEMO_* 起示例战斗；正式入口是 start_battle()，结束接 battle_ended。
@@ -303,6 +304,7 @@ func _spawn_team(stats_list: Array[UnitStats], slots_root: Node2D, is_player: bo
 		# 悬停用来同步键盘光标。
 		unit.hovered.connect(_on_unit_hovered)
 		unit.died.connect(_on_unit_died)
+		unit.sect_effect_requested.connect(_on_sect_effect_requested)
 		# 伤害统计：所有扣血/回血最终都从 BattleUnit 的这两个信号出来，
 		# 这里接住转给 Global（地图上的面板读的是同一份），Battle 的结算点就不用各自记账了。
 		unit.damaged.connect(_on_unit_damaged)
@@ -319,6 +321,14 @@ func _clear_units() -> void:
 		if is_instance_valid(fx):
 			fx.queue_free()
 	_action_fx.clear()
+	for marker in _revive_markers.values():
+		if is_instance_valid(marker):
+			marker.queue_free()
+	_revive_markers.clear()
+	for flame in _ghost_flames.values():
+		if is_instance_valid(flame):
+			flame.queue_free()
+	_ghost_flames.clear()
 	for fx in fx_root.get_children():
 		if _is_damage_feedback(fx):
 			fx.queue_free()
@@ -343,15 +353,23 @@ func _next_round() -> void:
 		return
 	# 只把"这一刻还活着"的单位放进出手队列。
 	turn_queue = _alive(_all_units())
-	# 每回合开始只刷冷却；出手速度在 start_battle() 里已经掷定，这里**不再重掷**（顺序整场固定）。
+	# 基础速度在开战时掷定，每轮叠加当前速度状态。
+	var speeds: Dictionary = {}
 	for unit in turn_queue:
-		unit.tick_cooldowns()                        # 每回合开始时刷新技能冷却
+		unit.tick_cooldowns()
+		speeds[unit] = unit.round_speed + unit.status_value("speed")
 	# 比较函数只读缓存的 round_speed：若在里面调 turn_speed()，每次比较都取新随机数，
 	# 比较结果自相矛盾，引擎会报 "bad comparison function" 且排序结果未定义。
 	turn_queue.sort_custom(func(a: BattleUnit, b: BattleUnit) -> bool:
-		return a.round_speed > b.round_speed)
+		return speeds[a] > speeds[b])
 	turn_index = 0
 	turn_order.update_order(turn_queue)
+	for unit in turn_queue:
+		if unit.has_status_from("speed", "yujian_qianli"):
+			turn_order.show_sect_priority(unit)
+	for unit: BattleUnit in _revive_markers.keys():
+		if unit.tick_revive_block() == 0:
+			_clear_revive_marker(unit)
 	_set_round(round_count)
 	round_count += 1
 	await get_tree().create_timer(0.3).timeout
@@ -799,6 +817,9 @@ func _apply_basic_attack_hit(duration: float, attacker: BattleUnit, target: Batt
 			Global.SOURCE_ATTACK, ATTACK_SOURCE_LABEL)
 	# 飘字只显示整数部分（伤害是 float），避免出现 "12.000000"。
 	_show_damage_feedback(target, dealt, is_crit)
+	_apply_reactive_defense(attacker, target, dealt)
+	_apply_sect_lifesteal(attacker, dealt, attacker.status_value("lifesteal") / 100.0,
+			target.star_mark_stacks(), ATTACK_SOURCE_LABEL, Global.SOURCE_ATTACK)
 	# 受击后仰与出招**并行**：它俩时长一样，串着等会把一次普攻拖成两倍。
 	if target.alive:
 		target.play_hit(attacker.global_position, duration)
@@ -831,9 +852,13 @@ static func is_skill_playable(skill: SkillData) -> bool:
 	match skill.target_mode:
 		SkillData.TargetMode.ENEMY_SINGLE, SkillData.TargetMode.ENEMY_ALL:
 			return skill.power > 0.0 or skill.fixed_damage \
-					or skill.seal_chance > 0.0 or skill.silence_chance > 0.0
+					or skill.seal_chance > 0.0 or skill.silence_chance > 0.0 \
+					or skill.mana_drain_pct > 0.0 or skill.mark_stacks > 0 \
+					or skill.heal_block_turns > 0 or skill.no_revive_turns > 0
 		_:
-			return skill.heal_power > 0.0 or not skill.buff_stat.is_empty()
+			return skill.heal_power > 0.0 or skill.hot_turns > 0 \
+					or not skill.buff_stat.is_empty() or not skill.buff_stat2.is_empty() \
+					or skill.cleanse_count > 0 or skill.revive_percent > 0.0
 
 
 ## 技能是否"有伤害"（没伤害的技能只施加状态/治疗，不飘伤害数字、不播命中特效）。
@@ -871,6 +896,7 @@ func _perform_skill(caster: BattleUnit, skill: SkillData, targets: Array[BattleU
 	_show_cast(caster, skill)
 	caster.spend_mana(skill.mana_cost)
 	caster.start_cooldown(skill)
+	_apply_self_cost(caster, skill)
 	_play_sfx(skill.cast_sfx)
 	# 近战门派技能（太虚神剑 / 星罗魔爪）：先走到目标面前再放。
 	# home 必须在走之前记下来 —— 走完 caster.position 已经不是站位了。
@@ -939,7 +965,7 @@ func _perform_skill(caster: BattleUnit, skill: SkillData, targets: Array[BattleU
 			impact_delay = shared_duration - shared_tail
 			await get_tree().create_timer(impact_delay, false).timeout
 		for hit in times:
-			if not is_instance_valid(target) or not target.alive:
+			if not caster.alive or not is_instance_valid(target) or not target.alive:
 				break
 			var segment_fx := _action_fx.size()
 			var tail_duration := shared_tail - hit * hit_interval
@@ -952,7 +978,7 @@ func _perform_skill(caster: BattleUnit, skill: SkillData, targets: Array[BattleU
 				if not is_instance_valid(target) or not target.alive:
 					break
 			target.play_hit(caster.global_position, tail_duration)
-			_apply_skill_hit(caster, skill, target, hit)
+			await _apply_skill_hit(caster, skill, target, hit)
 			if hit < times - 1 and target.alive:
 				if skill.hit_effect_per_hit:
 					await _wait_action_fx(segment_fx)
@@ -962,6 +988,8 @@ func _perform_skill(caster: BattleUnit, skill: SkillData, targets: Array[BattleU
 	# 近战技能：打完退回原位（不播 attack 动作，招式本身的特效已经演完了）
 	if approaching:
 		await caster.attack_return(home)
+	if skill.self_weak_turns > 0 and caster.alive:
+		caster.add_status("weak", 0.0, skill.self_weak_turns, 0.0, "", "", skill.id)
 
 	# 先判胜负，没结束才收尾回合。
 	if not _check_battle_end():
@@ -1002,42 +1030,174 @@ func _cast_aoe(caster: BattleUnit, skill: SkillData, victims: Array[BattleUnit])
 		_shake_camera(skill.screen_shake)
 
 	var deals_damage := _skill_deals_damage(skill)
-	if deals_damage:
+	if skill.target_effect_scene != null or (deals_damage and skill.hit_effect_per_target):
 		for target in _alive(victims):
-			if skill.hit_effect_per_target or skill.target_effect_scene != null:
-				var burst_pos := target.global_position if skill.hit_effect_on_ground else target.body_center()
-				var ratio := 1.0 if skill.target_effect_scene != null else AOE_TARGET_BURST_RATIO
-				_spawn_hit_burst(skill, burst_pos, ratio, caster.body_center())
+			var burst_pos := target.global_position if skill.hit_effect_on_ground else target.body_center()
+			var ratio := 1.0 if skill.target_effect_scene != null else AOE_TARGET_BURST_RATIO
+			_spawn_hit_burst(skill, burst_pos, ratio, caster.body_center())
 
 	var duration := _impact_duration(first_fx)
 	var tail_duration := BattleUnit.impact_tail_duration(duration)
 	var impact_delay := duration - tail_duration
 	await get_tree().create_timer(impact_delay, false).timeout
+	var idx := 0
 	for target in _alive(victims):
 		if deals_damage:
 			target.play_hit(caster.global_position, tail_duration)
-		_apply_skill_hit(caster, skill, target)
+		# 主目标吃全额，其余目标吃溅射（万剑归宗 130% / 70%）。
+		var scale := 1.0
+		if idx > 0 and skill.splash_power_ratio > 0.0:
+			scale = skill.splash_power_ratio
+		await _apply_skill_hit(caster, skill, target, 0, scale)
+		idx += 1
 	await _wait_action_end(impact_delay)
 
 
-func _apply_skill_hit(caster: BattleUnit, skill: SkillData, target: BattleUnit, hit := 0) -> void:
+## 施法时先支付气血代价，御剑千里的速度加成参与下一轮排位。
+func _apply_self_cost(caster: BattleUnit, skill: SkillData) -> void:
+	if caster == null or skill == null:
+		return
+	caster.pay_hp_cost(skill.self_hp_cost_pct)
+	if skill.id == "yujian_qianli":
+		caster.add_status("speed", skill.buff_value, skill.buff_turns, 0.0, "", "", skill.id)
+
+
+func _apply_skill_hit(caster: BattleUnit, skill: SkillData, target: BattleUnit,
+		hit := 0, power_scale := 1.0) -> void:	# 闪避：面板躲避每 2000 点约 1 点闪避率（上限 20%），再加「流云步」这类状态；
+	# 法术攻击再叠加「法术闪避」（镜花水月）。
+	if target.stats != null:
+		var evade := target.status_value("evade") / 100.0
+		evade += clampf(float(target.stats.dodge) / 2000.0, 0.0, 0.20)
+		if skill.damage_type == SkillData.DamageType.MAGIC:
+			evade += target.status_value("magic_evade") / 100.0
+		evade = clampf(evade, 0.0, 0.85)
+		if evade > 0.0 and Global.get_chance_success(evade):
+			var label := "法术闪避" if skill.damage_type == SkillData.DamageType.MAGIC else "闪避"
+			create_floating_text(target, label, Color(0.75, 0.88, 1.0))
+			return
 	if _skill_deals_damage(skill):
-		var damage := caster.skill_damage(skill, hit)
-		var is_crit := caster.skill_crit(skill)
+		var damage := caster.skill_damage(skill, hit) * power_scale
+		var is_crit := caster.skill_crit(skill, hit)
 		if is_crit:
 			damage = ceilf(damage * caster.crit_multiplier())
 		# 斩杀：目标残血时按比例加伤（断岳式 / 剑二十三）。
 		if skill.execute_threshold > 0.0 and target.max_hp > 0.0 \
 				and target.hp / target.max_hp <= skill.execute_threshold:
 			damage *= 1.0 + skill.execute_bonus
+		# 已损气血加成：目标血越少打得越疼（太虚神剑 / 星河倒卷）。
+		if skill.lost_hp_bonus > 0.0 and target.max_hp > 0.0:
+			damage *= 1.0 + skill.lost_hp_bonus * (1.0 - target.hp / target.max_hp)
+		# 自身残血加成（星河倒卷）：自己血越少，伤害越高。
+		if skill.self_hp_missing_bonus > 0.0 and caster.max_hp > 0.0:
+			damage *= 1.0 + skill.self_hp_missing_bonus * (1.0 - caster.hp / caster.max_hp)
+		# 引爆星蚀（碎星灭世诀）：每层 +detonate_bonus。
+		var marks_before := target.star_mark_stacks()
+		if skill.detonate_marks and marks_before > 0:
+			damage *= 1.0 + skill.detonate_bonus * float(marks_before)
+		# 无视防御：技能自带 + 施法者状态（人剑合一的剑意）。
+		var ignore := skill.ignore_defense_pct + caster.status_value("ignore_defense") / 100.0
 		var was_alive := target.alive
 		var dealt := target.take_damage(damage, skill.damage_type == SkillData.DamageType.MAGIC,
-				_unit_display_name(caster), Global.SOURCE_SKILL, skill.display_name)
+				_unit_display_name(caster), Global.SOURCE_SKILL, skill.display_name, ignore)
 		_show_damage_feedback(target, dealt, is_crit)
-		# 击杀刷冷却（万剑归宗）。
-		if was_alive and not target.alive and skill.reset_cooldown_on_kill:
-			caster.cooldowns.erase(skill.id)
+		# 吸血（星罗）：目标带星蚀时加成；再加「星罗杀机」这类吸血状态。
+		var steal := skill.lifesteal_pct + caster.status_value("lifesteal") / 100.0
+		if marks_before > 0:
+			steal += skill.lifesteal_bonus_vs_mark
+		_apply_sect_lifesteal(caster, dealt, steal, marks_before, skill.display_name)
+		# 伤害转护盾（碎星灭世诀）。
+		if skill.shield_from_damage_pct > 0.0 and dealt > 0.0:
+			caster.add_status("shield", dealt * skill.shield_from_damage_pct,
+					maxi(1, skill.shield_turns), 0.0, "", "", skill.id)
+		# 引爆后清空星蚀。
+		if skill.detonate_marks and marks_before > 0:
+			target.clear_status("star_mark")
+			target.emit_sect_effect(SectVisuals.DETONATE, StringName("stack_%d" % marks_before))
+		_apply_reactive_defense(caster, target, dealt)
+		# 额外追击（天雷引）：命中后按概率再落一雷。
+		if caster.alive and target.alive and hit + 1 == maxi(1, skill.hits) and skill.bonus_hit_power > 0.0:
+			var has_follow_up := skill.bonus_hit_if_marked and marks_before > 0
+			has_follow_up = has_follow_up or (skill.bonus_hit_chance > 0.0
+					and Global.get_chance_success(skill.bonus_hit_chance))
+			if has_follow_up:
+				await _perform_follow_up(caster, skill, target, hit, marks_before)
+		# 击杀刷冷却 / 返还冷却。
+		if was_alive and not target.alive:
+			var previous := caster.cooldown_left(skill)
+			if skill.reset_cooldown_on_kill:
+				caster.cooldowns.erase(skill.id)
+			elif skill.cooldown_refund_on_kill > 0.0 and caster.cooldowns.has(skill.id):
+				var left := int(caster.cooldowns[skill.id])
+				caster.cooldowns[skill.id] = maxi(0, left - int(ceilf(float(skill.cooldown) * skill.cooldown_refund_on_kill)))
+				if caster.cooldowns[skill.id] <= 0:
+					caster.cooldowns.erase(skill.id)
+			if skill.id == "taixu_shenjian" and caster.cooldown_left(skill) < previous:
+				caster.sect_cooldown_refunds[skill.id] = true
 	_apply_skill_statuses(caster, skill, target)
+	# 吸蓝转血（化毒归元）：不造成伤害，只抽蓝并回血。
+	if skill.mana_drain_pct > 0.0 and target.max_mp > 0.0:
+		var drained := target.drain_mana(target.max_mp * skill.mana_drain_pct)
+		if drained > 0.0 and skill.heal_from_drain_pct > 0.0:
+			target.emit_sect_effect("万药_化毒归元_吸蓝与回疗")
+			var healed := caster.heal(drained * skill.heal_from_drain_pct,
+					_unit_display_name(caster), Global.SOURCE_SKILL, skill.display_name, false)
+			if healed > 0.0:
+				caster.emit_sect_effect("万药_化毒归元_吸蓝与回疗")
+				create_floating_text(caster, "+%d" % int(roundf(healed)), heal_color)
+
+
+func _perform_follow_up(caster: BattleUnit, skill: SkillData, target: BattleUnit,
+		hit: int, marks: int) -> void:
+	var effect := SectVisuals.play(fx_root, skill.id, fx_root.to_local(target.body_center()),
+			1.0, &"follow_up")
+	if effect != null:
+		_track_fx(effect)
+		var duration := effect.sprite_frames.get_frame_count(&"follow_up") \
+				/ effect.sprite_frames.get_animation_speed(&"follow_up")
+		var tail := BattleUnit.impact_tail_duration(duration)
+		await get_tree().create_timer(duration - tail, false).timeout
+		target.play_hit(caster.global_position, tail)
+	var damage := caster.skill_damage(skill, hit) * skill.bonus_hit_power
+	var dealt := target.take_damage(damage, skill.damage_type == SkillData.DamageType.MAGIC,
+			_unit_display_name(caster), Global.SOURCE_SKILL, skill.display_name)
+	_show_damage_feedback(target, dealt, false)
+	_apply_sect_lifesteal(caster, dealt, skill.bonus_hit_lifesteal, marks, skill.display_name)
+
+
+func _apply_sect_lifesteal(unit: BattleUnit, dealt: float, fraction: float,
+		marks: int, label: String, source := Global.SOURCE_SKILL) -> void:
+	if dealt <= 0.0 or fraction <= 0.0:
+		return
+	var recovered := unit.heal(dealt * fraction, _unit_display_name(unit), source, label, false)
+	if recovered > 0.0:
+		unit.emit_sect_effect(SectVisuals.LIFESTEAL, &"enhanced" if marks > 0 else &"base")
+		create_floating_text(unit, "+%d" % int(roundf(recovered)), heal_color)
+
+
+func _apply_reactive_defense(attacker: BattleUnit, defender: BattleUnit, dealt: float) -> void:
+	var reflect := defender.status_value("reflect")
+	if reflect > 0.0 and dealt > 0.0 and attacker.alive:
+		var reflected := attacker.take_damage(dealt * reflect / 100.0, true,
+				_unit_display_name(defender), Global.SOURCE_SKILL, "反伤")
+		if reflected > 0.0 and defender.status_skill_id("reflect") == "wulei_huti":
+			attacker.emit_sect_effect("紫霄_五雷护体_雷罡反伤")
+			_show_damage_feedback(attacker, reflected, false)
+	var counter := defender.status_value("counter")
+	if counter > 0.0 and defender.alive and attacker.alive and Global.get_chance_success(counter / 100.0):
+		var returned := attacker.take_damage(defender.roll_damage(), false,
+				_unit_display_name(defender), Global.SOURCE_SKILL, "反击")
+		if defender.status_skill_id("counter") == "anxing_hudun":
+			attacker.emit_sect_effect("星罗_暗星护盾_反击触发")
+			_show_damage_feedback(attacker, returned, false)
+		if attacker.alive:
+			attacker.add_status("star_mark", 1.0, 4)
+
+
+func _on_sect_effect_requested(unit: BattleUnit, key: String, clip: StringName) -> void:
+	var point := unit.global_position if clip == &"trigger" or key == SectVisuals.REVIVE else unit.body_center()
+	var effect := SectVisuals.play(fx_root, key, fx_root.to_local(point), 0.64, clip)
+	if state == State.EXECUTE:
+		_track_fx(effect)
 
 
 ## 技能附带的状态：封印（下回合跳过）/ 封法术（N 回合不能放技能）/ 持续伤害（dot）。
@@ -1046,19 +1206,51 @@ func _apply_skill_hit(caster: BattleUnit, skill: SkillData, target: BattleUnit, 
 func _apply_skill_statuses(caster: BattleUnit, skill: SkillData, target: BattleUnit) -> void:
 	if not is_instance_valid(target) or not target.alive:
 		return
+	var control_immune := target.has_status("control_immune")
+	var control_blocked := false
 	if skill.seal_chance > 0.0:
 		# 面板上的封印命中/抗封终于参与判定：命中率 = 基础概率 + (seal_hit - seal_resist)/100。
 		var chance := skill.seal_chance
-		if caster.stats != null and target.stats != null:
-			chance += (caster.stats.seal_hit - target.stats.seal_resist) / 100.0
-		chance = clampf(chance, 0.0, 1.0)
-		if chance > 0.0 and Global.get_chance_success(chance):
-			target.add_status("seal", 0.0, 1)
+		if not skill.seal_ignore_resist:
+			if caster.stats != null and target.stats != null:
+				chance += (caster.stats.seal_hit - target.stats.seal_resist) / 100.0
+		var bonus_resist := 0.0 if skill.seal_ignore_resist else target.status_value("seal_resist") / 100.0
+		var roll := 0.0 if skill.seal_ignore_resist else randf()
+		if roll < clampf(chance - bonus_resist, 0.0, 1.0):
+			if control_immune:
+				control_blocked = true
+			else:
+				target.add_status("seal", 0.0, maxi(1, skill.seal_turns), 0.0, "", "", skill.id)
+		elif roll < clampf(chance, 0.0, 1.0) and target.has_status_from("seal_resist", "lingtai_qingming"):
+			target.emit_sect_effect(SectVisuals.EXORCISM)
 	if skill.silence_chance > 0.0 and Global.get_chance_success(skill.silence_chance):
-		target.add_status("silence", 0.0, maxi(1, skill.silence_turns))
+		if control_immune:
+			control_blocked = true
+		else:
+			target.add_status("silence", 0.0, maxi(1, skill.silence_turns), 0.0, "", "", skill.id)
+	if control_blocked and target.status_skill_id("control_immune") == "tianmo_jiangshi":
+		target.emit_sect_effect(SectVisuals.DEMON_IMMUNITY, &"control_blocked")
+	# 星蚀印记：命中后按概率叠层（群星陨落 60%）。
+	if skill.mark_stacks > 0 and target.alive:
+		var mark_chance := skill.mark_chance if skill.mark_chance > 0.0 else 1.0
+		if Global.get_chance_success(mark_chance):
+			target.add_status("star_mark", float(skill.mark_stacks), maxi(1, skill.mark_turns))
+	# 禁疗 / 禁复活（断魂星印）。
+	if skill.heal_block_turns > 0:
+		target.add_status("heal_block", 1.0, skill.heal_block_turns, 0.0, "", "", skill.id)
+	if skill.no_revive_turns > 0:
+		target.add_status("no_revive", 1.0, skill.no_revive_turns, 0.0, "", "", skill.id)
 	# 敌方减益：负值状态（裂甲式破防、剑压压防）。
 	if not skill.debuff_stat.is_empty() and skill.debuff_value != 0.0:
-		target.add_status(skill.debuff_stat, skill.debuff_value, maxi(1, skill.debuff_turns))
+		target.add_status(skill.debuff_stat, skill.debuff_value, maxi(1, skill.debuff_turns),
+				0.0, "", "", skill.id)
+	if not skill.debuff_stat2.is_empty() and skill.debuff_value2 != 0.0:
+		target.add_status(skill.debuff_stat2, skill.debuff_value2, maxi(1, skill.debuff_turns2),
+				0.0, "", "", skill.id)
+	# 驱散敌方增益（破魔雷印）。
+	if skill.purge_count > 0 and target.strip_buffs(skill.purge_count) > 0:
+		if skill.id == "pomo_leiyin":
+			target.emit_sect_effect("紫霄_破魔雷印_驱散增益")
 	# 持续伤害（dot）：每回合**结束时**在 BattleUnit.end_turn() 结算。
 	# 第一跳 = 等级 + 技能等级 + 伤害/4（系数在 SkillData.dot_first_* 里，可调），
 	# 之后每跳 = 目标气血上限 × dot_percent。记上施法者名字 + 技能名，统计面板按「持续伤害」分组。
@@ -1072,7 +1264,7 @@ func _apply_skill_statuses(caster: BattleUnit, skill: SkillData, target: BattleU
 				+ skill.dot_first_skill * float(_skill_level(skill)) \
 				+ skill.dot_first_damage * caster_damage
 		target.add_dot(first, skill.dot_percent, skill.dot_turns,
-				_unit_display_name(caster), skill.display_name)
+				_unit_display_name(caster), skill.display_name, skill.id)
 
 
 ## 辅助技能（SELF / ALLY_SINGLE）：治疗 + 持续回血 + 增益状态。
@@ -1086,23 +1278,31 @@ func _perform_support(caster: BattleUnit, skill: SkillData, targets: Array[Battl
 	elif skill.target_mode == SkillData.TargetMode.ALLY_SINGLE and skill.max_targets > 1:
 		allies = _expand_allies(allies, skill.max_targets)
 	if allies.is_empty():
-		_finish_turn()
-		return
+		# 纯复活技能可以在没有存活目标时起手。
+		if skill.revive_percent > 0.0:
+			allies = [caster]
+		else:
+			_finish_turn()
+			return
 
 	state = State.EXECUTE
 	_show_cast(caster, skill)
 	caster.spend_mana(skill.mana_cost)
 	caster.start_cooldown(skill)
+	_apply_self_cost(caster, skill)
 	_play_sfx(skill.cast_sfx)
-	# ⚠ 辅助/自身增益也要放 screen_effect（人剑合一就是这条路径）：
-	#   以前只在"打敌人"的分支里调，导致自身 buff 的全屏特效永远不播。
-	_spawn_screen_effect(skill, caster.global_position, allies)
 	await caster.play_cast()
+	if skill.revive_percent > 0.0:
+		_revive_dead(caster, skill)
+		if skill.buff_all_allies:
+			allies = _alive(_players if caster.is_player else _enemies)
+	_spawn_screen_effect(skill, caster.global_position, allies)
 
 	for target in allies:
 		_apply_support_to(caster, skill, target)
 		# 治疗/增益也能有专属表现：每个被照顾到的队友脚下各放一份
-		_spawn_support_effect(skill, target)
+		if skill.id != "qisi_huisheng":
+			_spawn_support_effect(skill, target)
 		await get_tree().create_timer(0.08).timeout
 
 	await _wait_action_end()
@@ -1136,22 +1336,71 @@ func _spawn_support_effect(skill: SkillData, target: BattleUnit) -> void:
 func _apply_support_to(caster: BattleUnit, skill: SkillData, target: BattleUnit) -> void:
 	if not is_instance_valid(target) or not target.alive or not is_instance_valid(caster):
 		return
-	# 治疗：回复量 = 施法者 healing × heal_power
+	# 治疗：回复量 = 施法者 healing × heal_power（目标血越少，甘露术这类额外加成）
 	if skill.heal_power > 0.0:
 		var amount := maxf(1.0, caster.stats.healing * skill.heal_power)
+		if skill.heal_missing_bonus > 0.0 and target.max_hp > 0.0:
+			amount *= 1.0 + skill.heal_missing_bonus * (1.0 - target.hp / target.max_hp)
 		# 后面两个参数是"谁奶的、用什么奶的"，给统计面板的「治疗构成」认账
 		# （实际回复量由 heal() 自己夹上限）。
-		target.heal(amount, _unit_display_name(caster), Global.SOURCE_SKILL, skill.display_name)
-		create_floating_text(target, "+%d" % int(roundf(amount)), heal_color)
+		var recovered := target.heal(amount, _unit_display_name(caster), Global.SOURCE_SKILL,
+				skill.display_name, caster != target)
+		if recovered > 0.0:
+			create_floating_text(target, "+%d" % int(roundf(recovered)), heal_color)
 	# 持续回血：每回合回 healing × hot_power，持续 hot_turns 回合
 	# （最后两个参数是施加者名字 + 技能名 —— 每回合结算 hot 时要把治疗量记到他头上）
 	if skill.hot_turns > 0 and skill.hot_power > 0.0:
 		target.add_status("hot", 0.0, skill.hot_turns,
 				maxf(1.0, caster.stats.healing * skill.hot_power),
-				_unit_display_name(caster), skill.display_name)
+				_unit_display_name(caster), skill.display_name, skill.id, caster != target)
 	# 增益状态：数值 = buff_value（已在 _attach_sect_skills 里按等级烤好）
-	if not skill.buff_stat.is_empty() and skill.buff_value > 0.0:
-		target.add_status(skill.buff_stat, skill.buff_value, maxi(1, skill.buff_turns))
+	if not skill.buff_stat.is_empty() and not is_zero_approx(skill.buff_value):
+		target.add_status(skill.buff_stat, skill.buff_value, maxi(1, skill.buff_turns),
+				0.0, "", "", skill.id)
+	# 第二组增益（双属性 buff：物攻+暴击、物防+法防…）
+	if not skill.buff_stat2.is_empty() and absf(skill.buff_value2) > 0.0:
+		target.add_status(skill.buff_stat2, skill.buff_value2, maxi(1, skill.buff_turns),
+				0.0, "", "", skill.id)
+	if skill.id == "renjian_heyi":
+		target.add_status("crit_rate", skill.buff_value, skill.buff_turns, 0.0, "", "", skill.id)
+	# 净化：随机解除目标身上的负面状态（封印/禁法/减益/dot）。
+	if skill.cleanse_count > 0 and target.cleanse_negative(skill.cleanse_count) > 0:
+		var key: String = SectVisuals.CLEANSE.get(skill.id, "")
+		if not key.is_empty():
+			target.emit_sect_effect(key)
+	# 护盾（暗星护盾 / 碎星）。
+	if skill.shield_value > 0.0:
+		target.add_status("shield", skill.shield_value, maxi(1, skill.shield_turns), 0.0, "", "", skill.id)
+	# 自身免疫控制（天魔降世）。
+	if skill.control_immune_turns > 0:
+		target.add_status("control_immune", 1.0, skill.control_immune_turns, 0.0, "", "", skill.id)
+
+
+## 复活：按 revive_all / max_targets 从倒地队友里拉起若干个。
+func _revive_dead(caster: BattleUnit, skill: SkillData) -> void:
+	var pool: Array[BattleUnit] = _players if caster.is_player else _enemies
+	var dead: Array[BattleUnit] = []
+	for u in pool:
+		if is_instance_valid(u) and not u.alive:
+			dead.append(u)
+	if dead.is_empty():
+		return
+	var count := dead.size() if skill.revive_all else mini(maxi(1, skill.max_targets), dead.size())
+	for i in count:
+		var unit := dead[i]
+		if not unit.revive(skill.revive_percent):
+			if unit.status_skill_id("no_revive") == "duanhun_xingyin":
+				unit.emit_sect_effect(SectVisuals.SOUL_DENIAL, &"deny_revive")
+			continue
+		_clear_revive_marker(unit)
+		if _ghost_flames.has(unit):
+			_ghost_flames[unit].queue_free()
+			_ghost_flames.erase(unit)
+		if skill.id == "qisi_huisheng":
+			_spawn_support_effect(skill, unit)
+		if skill.id in ["qisi_huisheng", "wanxiang_huichun"]:
+			unit.emit_sect_effect(SectVisuals.REVIVE)
+		create_floating_text(unit, "复活", Color(0.6, 1.0, 0.7))
 
 
 ## 把队友列表补到 count 个：以第一个（玩家选的）为锚，按距离从近到远补存活队友。
@@ -1231,7 +1480,8 @@ func _group_ground_y(units: Array[BattleUnit]) -> float:
 ## 参数 at：给世界坐标就摆到那里（自身增益要挂在施法者脚下）；默认 Vector2.INF = 按场景自带位置。
 ## 参数 targets：这一发**打的是谁**。实现了 fit_units() 的序列帧特效据此决定铺在哪一方 ——
 ##   ⚠ 必须看"目标是谁"而不是"技能是什么类型"：敌方放攻击技能时，动画要盖在我方身上。
-func _spawn_screen_effect(skill: SkillData, at := Vector2.INF, targets: Array = []) -> void:
+func _spawn_screen_effect(skill: SkillData, at := Vector2.INF,
+		targets: Array[BattleUnit] = []) -> void:
 	if skill == null or skill.screen_effect_scene == null:
 		return
 	var fx = skill.screen_effect_scene.instantiate()
@@ -1483,7 +1733,25 @@ func _on_unit_died(unit: BattleUnit) -> void:
 	_refresh_turn_order(actor)
 	# 我方阵亡 → 原地化成一团幽火；怪物不倒、不生成任何东西，直接淡出。
 	if is_instance_valid(unit) and unit.is_player:
-		_spawn_ghost_flame(unit.global_position)
+		_ghost_flames[unit] = _spawn_ghost_flame(unit.global_position)
+	if unit.status_skill_id("no_revive") == "duanhun_xingyin":
+		var marker := Sprite2D.new()
+		marker.texture = SectVisuals.icon(SectVisuals.status_key("no_revive", "duanhun_xingyin"))
+		marker.scale = Vector2.ONE * (25.0 / marker.texture.get_width())
+		marker.z_index = 5
+		fx_root.add_child(marker)
+		marker.global_position = unit.global_position - Vector2(0, 38)
+		_revive_markers[unit] = marker
+
+
+var _revive_markers: Dictionary = {}
+var _ghost_flames: Dictionary = {}
+
+
+func _clear_revive_marker(unit: BattleUnit) -> void:
+	if _revive_markers.has(unit):
+		_revive_markers[unit].queue_free()
+		_revive_markers.erase(unit)
 
 
 # ── 伤害统计（右上角面板 / 地图上的同一块面板）──
@@ -1550,11 +1818,12 @@ static func _skill_level(skill: SkillData) -> int:
 
 ## 在指定世界坐标点起一团幽火当"墓碑"。火焰自己循环燃烧、不自行销毁，
 ## 战斗结束随场景一起卸载 —— 所以整场战斗都能看到阵亡的位置。
-func _spawn_ghost_flame(at: Vector2) -> void:
+func _spawn_ghost_flame(at: Vector2) -> Node2D:
 	var flame := GHOST_FLAME_SCENE.instantiate() as Node2D
 	fx_root.add_child(flame)
 	# 稍微上移，让火苗从脚边烧起来而不是糊在地上
 	flame.global_position = at + Vector2(0.0, -18.0)
+	return flame
 
 
 # ── 胜负 / 飘字 / 工具 ──

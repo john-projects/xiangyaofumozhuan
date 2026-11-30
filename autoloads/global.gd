@@ -11,26 +11,18 @@ const FLOATING_TEXT_SCENE = preload("uid://btdihrlsugqm0")      # 飘字（Float
 
 ## 稀有度样式（StyleBoxFlat），配 get_tier_style() 用；卡片侧 add_theme_stylebox_override("panel", ...)。
 const COMMON_STYLE = preload("uid://c383vl8xrt17p")             # 普通（无描边）
-const EPIC_STYLE = preload("uid://bvy27iuomo6rx")               # 史诗（紫）
-const LEGENDARY_STYLE = preload("uid://v4id7ydojihc")           # 传说（粉）
-const MYTHIC_STYLE = preload("res://styles/mythic_style.tres")  # 神话（橙）
-const RARE_STYLE = preload("uid://5vcw7m8i2ilu")                # 稀有（蓝）。注意本组顺序是 C/E/L/R，不是按枚举顺序排的，读的时候别被绕到
-
-## 稀有度 → 描边颜色（0~1 浮点 RGB）。故意没有 COMMON：调用方一律用 .get(tier, 兜底色)。
-const TIER_COLORS: Dictionary[UpgradeTier, Color] = {
-	UpgradeTier.RARE: Color(0.0, 0.557, 0.741),        # 蓝（约 #008EBD）
-	UpgradeTier.EPIC: Color(0.478, 0.251, 0.71),       # 紫（约 #7A40B5）
-	UpgradeTier.LEGENDARY: Color(0.91, 0.42, 0.66),    # 粉（约 #E86BA8）
-	UpgradeTier.MYTHIC: Color(0.98, 0.62, 0.23),      # 橙（约 #FA9E3B）
-}
+const EPIC_STYLE = preload("uid://bvy27iuomo6rx")               # 优秀（紫）
+const LEGENDARY_STYLE = preload("uid://v4id7ydojihc")           # 史诗（红）
+const MYTHIC_STYLE = preload("res://styles/mythic_style.tres")  # 传说（橙）
+const RARE_STYLE = preload("uid://5vcw7m8i2ilu")                # 精良（蓝）
 
 ## 道具稀有度。数值必须与 .tres 里存的整数一致，只能在末尾追加成员。
 enum UpgradeTier{
 	COMMON,     # 0：普通（白）
-	RARE,       # 1：稀有（蓝）
-	EPIC,       # 2：史诗（紫）
-	LEGENDARY,  # 3：传说（粉）
-	MYTHIC      # 4：神话（橙）。它同时是 get_tier_style() 的 _ 兜底分支
+	RARE,       # 1：精良（蓝）
+	EPIC,       # 2：优秀（紫）
+	LEGENDARY,  # 3：史诗（红）
+	MYTHIC      # 4：传说（橙）
 }
 
 ## 五个门派的固定规则（id → 名字 / 收哪些种族 / 介绍）。门派是规则不是内容，放常量里只改一处。
@@ -75,203 +67,415 @@ const SECT_SKILLS := {
 	"taixu": {
 		"skills": [
 			{
-				"id": "taixu_yujian", "name": "御剑诀", "stat": "damage_pct", "per_level": 0.4,
+				"id": "taixu_yujian", "name": "御剑诀", "stat": "damage", "per_level": 4.0,
 				"lore": "御剑之道，不在剑利，在剑快。快一分，便是生死。",
-				"desc": "御剑淬意：每级提升 0.4% 伤害。",
-				"spells": [
-					{"id": "yijian_donglai", "name": "一剑东来", "unlock": 1,
-						"desc": "对单个目标造成 2.0 倍伤害。",
-						"lore": "剑自东来，人未至，剑先至。"},
-					{"id": "taixu_shenjian", "name": "太虚神剑", "unlock": 30,
-						"desc": "对单个目标连续攻击 3 次。",
-						"lore": "一剑分三，三剑同至。这一式原是给守山门的人练的。"},
-					{"id": "duanyue_shi", "name": "断岳式", "unlock": 60,
-						"desc": "对单个目标造成 2.8 倍伤害；目标气血低于 30% 时伤害 +50%。",
-						"lore": "一剑断岳，山崩于前而色不变。"},
-				],
-			},
-			{
-				"id": "taixu_jianzhen", "name": "剑阵", "stat": "crit_rate", "per_level": 0.2,
-				"lore": "一剑不成阵，万剑才是阵。阵成，天罗地网。",
-				"desc": "剑阵加持：每级提升 0.2% 暴击率。",
+				"desc": "御剑淬锋：每级提升 4 点物攻。",
 				"spells": [
 					{"id": "sanchi_qingfeng", "name": "三尺青锋", "unlock": 1,
-						"desc": "攻击 2 个目标，30 级后 3 个。",
-						"lore": "剑出三尺，清风自随。收剑之后，风还在。",
-						"targets": [{"level": 1, "count": 2}, {"level": 30, "count": 3}]},
-					{"id": "jianyu", "name": "剑雨", "unlock": 30,
-						"desc": "攻击 4 个目标。",
-						"lore": "剑落如雨，躲得开第一把，躲不开第四把。",
-						"targets": [{"level": 30, "count": 4}]},
-					{"id": "wanjian_guizong", "name": "万剑归宗", "unlock": 60,
-						"desc": "攻击全体敌人；击杀任一目标时冷却清零。",
-						"lore": "万剑归宗，一宗既出，再无余剑。",
-						"targets_all": true},
+						"desc": "飞剑斩击单个敌人，造成 2.2 倍物攻伤害。",
+						"lore": "剑出三尺，清风自随。"},
+					{"id": "hengsao_qianjun", "name": "横扫千军", "unlock": 30,
+						"desc": "对单个目标连续 3 次斩击，每段暴击率递增。",
+						"lore": "一剑横扫，千军辟易。"},
 				],
 			},
 			{
-				"id": "taixu_xinjian", "name": "心剑", "stat": "crit_damage_bonus", "per_level": 0.2,
-				"lore": "心剑无锋，伤人于念。",
-				"desc": "心剑淬神：每级提升 0.2% 暴击伤害。",
+				"id": "taixu_jianzhen", "name": "太虚剑阵", "stat": "speed", "per_level": 0.8,
+				"lore": "剑多不成阵，阵成则天罗地网。",
+				"desc": "剑阵身法：每级提升 0.8 点速度。",
 				"spells": [
-					{"id": "liejia_shi", "name": "裂甲式", "unlock": 1,
-						"desc": "造成 1.4 倍伤害，并降低目标 20% 防御，2 回合。",
+					{"id": "jianyu", "name": "落英剑雨", "unlock": 1,
+						"desc": "剑气攻击 3 个目标。",
+						"lore": "剑落如雨，躲得开第一把，躲不开第三把。",
+						"targets": [{"level": 1, "count": 3}]},
+					{"id": "wanjian_guizong", "name": "万剑归宗", "unlock": 60,
+						"desc": "攻击 4 个目标；主目标 130%，其余 3 个 70% 溅射。",
+						"lore": "万剑归宗，一宗既出，再无余剑。",
+						"targets": [{"level": 60, "count": 4}]},
+				],
+			},
+			{
+				"id": "taixu_xinjian", "name": "养剑心法", "stat": "health", "per_level": 12.0,
+				"lore": "养剑先养气，气足剑自利。",
+				"desc": "养剑蓄气：每级提升 12 点气血上限。",
+				"spells": [
+					{"id": "liejia_shi", "name": "破甲式", "unlock": 1,
+						"desc": "攻击单体并降低其 150 点物防，3 回合。",
 						"lore": "甲再厚，也厚不过一道裂缝。"},
-					{"id": "jianya", "name": "剑压", "unlock": 30,
-						"desc": "造成 0.8 倍伤害，60% 概率定身 1 回合，并降低 15% 防御。",
-						"lore": "不必出剑，剑意压下来，人已经跪了。"},
 					{"id": "xinjian_wuhen", "name": "心剑无痕", "unlock": 60,
-						"desc": "2 回合内暴击率 +20%。",
+						"desc": "点杀单体，无视 25% 物防。",
 						"lore": "心剑无痕，出鞘无声，回鞘无血。"},
 				],
 			},
 			{
-				"id": "taixu_jianyi", "name": "剑意", "stat": "crit_rate", "per_level": 0.1,
+				"id": "taixu_jianyi", "name": "淬锋诀", "stat": "defense", "per_level": 2.5,
+				"lore": "锋从磨砺出，身从淬炼来。",
+				"desc": "淬锋炼体：每级提升 2.5 点物防。",
+				"spells": [
+					{"id": "liuyun_bu", "name": "流云步", "unlock": 1,
+						"desc": "提升自身速度与闪避率 3 回合。",
+						"lore": "流云无定，步法无形。"},
+					{"id": "yujian_qianli", "name": "御剑千里", "unlock": 30,
+						"desc": "斩击单个敌人，下回合出手速度提高。",
+						"lore": "御剑千里，一日看尽中州花。"},
+				],
+			},
+			{
+				"id": "taixu_shenfa", "name": "灵犀剑意", "stat": "mana", "per_level": 8.0,
 				"lore": "剑意不是杀气，是不得不发。",
-				"desc": "剑意凝神：每级提升 0.1% 暴击率。",
+				"desc": "灵犀通玄：每级提升 8 点魔法上限。",
 				"spells": [
 					{"id": "renjian_heyi", "name": "人剑合一", "unlock": 1,
-						"desc": "3 回合内暴击率 +15%、暴击伤害 +30%。",
-						"lore": "剑即是我，我即是剑。练到这层的人往往话很少。"},
-					{"id": "jianyi_lingyun", "name": "剑意凌云", "unlock": 30,
-						"desc": "3 回合内伤害 +20%。",
-						"lore": "剑意凌云，先有凌云之意，才有凌云之剑。"},
-					{"id": "wanjian_guixin", "name": "万剑归心", "unlock": 60,
-						"desc": "对单个目标造成 3.2 倍伤害。",
-						"lore": "万剑归心，心之所向，剑之所至。"},
-				],
-			},
-			{
-				"id": "taixu_shenfa", "name": "身剑", "stat": "speed", "per_level": 0.2,
-				"lore": "身随剑走，剑随身行。",
-				"desc": "身剑合一：每级提升 0.2 点速度。",
-				"spells": [
-					{"id": "yujian_qianli", "name": "御剑千里", "unlock": 1,
-						"desc": "2 回合内速度 +30。",
-						"lore": "御剑千里，一日看尽中州花。"},
-					{"id": "jiandun", "name": "剑遁", "unlock": 30,
-						"desc": "3 回合内防御 +50。",
-						"lore": "剑遁不是逃，是把剑横在身前。"},
-					{"id": "guishao", "name": "归鞘", "unlock": 60,
-						"desc": "回复自身气血。",
-						"lore": "剑归鞘，人归家。"},
-				],
-			},
-			{
-				"id": "taixu_jiandian_gate", "name": "太虚剑典", "stat": "damage_pct", "per_level": 0.2,
-				"lore": "太虚剑宗立派之本，一剑一世界。",
-				"desc": "剑典总纲：每级提升 0.2% 伤害。",
-				"spells": [
-					{"id": "yizhi_huajian", "name": "以指画剑", "unlock": 1,
-						"desc": "3 回合内伤害 +15%。",
-						"lore": "以指画剑，画满三年，才授真剑。"},
-					{"id": "jianxin_tongming", "name": "剑心通明", "unlock": 30,
-						"desc": "3 回合内暴击率 +15%。",
+						"desc": "3 回合内提升物攻与暴击，期间剑法无视 15% 防御。",
+						"lore": "剑即是我，我即是剑。"},
+					{"id": "jianxin_tongming", "name": "剑心通明", "unlock": 60,
+						"desc": "解除自身异常，并提升暴击伤害 3 回合。",
 						"lore": "心若明镜，剑自来。"},
-					{"id": "renjian_heyi_zhong", "name": "人剑合一·终", "unlock": 60,
-						"desc": "3 回合内伤害 +30%。",
-						"lore": "人剑合一练到终处，人便是剑，剑便是人。"},
-					{"id": "jian_ershisan", "name": "剑二十三", "unlock": 90,
-						"desc": "对单个目标造成 5.0 倍伤害；目标气血低于 50% 时伤害翻倍。冷却 4 回合。",
-						"lore": "剑二十三，不是第二十三剑，是只能出一次的最后一剑。"},
+				],
+			},
+			{
+				"id": "taixu_jiandian_gate", "name": "太虚剑典", "stat": "crit_rate", "per_level": 0.15,
+				"lore": "太虚剑宗立派之本，一剑一世界。",
+				"desc": "太虚剑典：每级提升 0.15% 暴击率。",
+				"spells": [
+					{"id": "taixu_shenjian", "name": "太虚神剑", "unlock": 90,
+						"desc": "4 段斩击，目标已损气血越多伤害越高；击杀返还 50% 冷却（冷却 4）。",
+						"lore": "一剑分四，四剑同至。"},
 				],
 			},
 		],
 	},
+
 	"piaomiao": {
-		"passives": [
-			{"id": "yunhai_xinfa", "name": "云海心法", "stat": "speed", "per_level": 0.5,
-				"lore": "缥缈仙府建在云上，弟子入门第一课是学走路——云上走路，脚不能重。",
-				"desc": "云海吐纳：每级提升 0.5 点速度。"},
-			{"id": "piaomiao_fengxin", "name": "缥缈封心", "stat": "seal_hit", "per_level": 0.5,
-				"lore": "封的从来不是别人，是自己那颗不安分的心。心不动，念不生，法术自锁。",
-				"desc": "封心锁念：每级提升 0.5% 封印命中率。"},
-		],
-		"actives": [
-			{"id": "taixu_fengtian", "name": "太虚封天", "seal": true, "targets_all": true,
-				"lore": "一府之力封一城天。仙府每一任府主都会这一招，但只用过一次的那位，把整座城封了七年。",
-				"desc": "群体封印：封住全部敌人。"},
-			{"id": "fengling_jue", "name": "封灵诀", "silence": true,
-				"desc": "封住单个目标的法术，使其无法施法。",
-			"lore": "指尖一点，咒文断在喉咙里。被它封过的人说，那感觉像突然忘了怎么呼吸。",
-				"targets": [{"level": 1, "count": 1}]},
-			{"id": "piaomiao_jianzhi", "name": "缥缈剑指", "fixed_damage": true,
-				"desc": "造成固定伤害，攻击 2 个目标；技能达到 30 级后攻击 3 个目标。",
-			"lore": "不带剑的剑法。仙府的人说：真正的剑客，一根指头就够了。",
-				"targets": [{"level": 1, "count": 2}, {"level": 30, "count": 3}]},
+		"skills": [
+			{
+				"id": "piaomiao_yunhai", "name": "云海心法", "stat": "speed", "per_level": 1.2,
+				"lore": "云海之上，脚不能重。",
+				"desc": "云海吐纳：每级提升 1.2 点速度。",
+				"spells": [
+					{"id": "piaomiao_jianzhi", "name": "缥缈剑指", "unlock": 1,
+						"desc": "固定伤害，攻击 2 个目标；30 级 3 个、60 级 4 个。",
+						"lore": "真正的剑客，一根指头就够了。",
+						"targets": [{"level": 1, "count": 2}, {"level": 30, "count": 3}, {"level": 60, "count": 4}]},
+					{"id": "yunyong_fengqi", "name": "云涌风起", "unlock": 30,
+						"desc": "对单体造成高额固定伤害，并降低其速度 2 回合。",
+						"lore": "云涌风起，人未动，势已至。"},
+				],
+			},
+			{
+				"id": "piaomiao_jue", "name": "缥缈诀", "stat": "health", "per_level": 14.0,
+				"lore": "身如云，心如水。",
+				"desc": "缥缈诀：每级提升 14 点气血上限。",
+				"spells": [
+					{"id": "fengling_jue", "name": "封灵诀", "unlock": 1,
+						"desc": "封印单个目标的法术，3 回合内无法施法。",
+						"lore": "咒文断在喉咙里。"},
+					{"id": "dingshen_fu", "name": "定身符", "unlock": 30,
+						"desc": "封印单个目标的物理与法术，2 回合。",
+						"lore": "一张符，定住一个人。"},
+				],
+			},
+			{
+				"id": "piaomiao_xianling", "name": "仙灵护体", "stat": "defense", "per_level": 2.5,
+				"lore": "仙灵护体，百邪不侵。",
+				"desc": "仙灵护体：每级提升 2.5 点物防。",
+				"spells": [
+					{"id": "shixin_zhou", "name": "失心咒", "unlock": 30,
+						"desc": "封印单体法术，同时降低其物防与法防 3 回合。",
+						"lore": "心一失，法就散了。"},
+					{"id": "taixu_fengtian", "name": "太虚封天", "unlock": 60,
+						"desc": "展开封印法阵，尝试封印全体敌人。",
+						"lore": "一府之力封一城天。"},
+				],
+			},
+			{
+				"id": "piaomiao_xuanbing", "name": "玄冰心经", "stat": "spell_defense", "per_level": 2.5,
+				"lore": "玄冰在心，万法不侵。",
+				"desc": "玄冰心经：每级提升 2.5 点法防。",
+				"spells": [
+					{"id": "qingxin_zhou", "name": "清心咒", "unlock": 1,
+						"desc": "解除单个队友的封印及所有负面状态。",
+						"lore": "心清，则邪不近。"},
+					{"id": "jinghua_shuiyue", "name": "镜花水月", "unlock": 60,
+						"desc": "自身 2 回合内大幅提升法术躲避。",
+						"lore": "镜中花，水中月，看得见，摸不着。"},
+				],
+			},
+			{
+				"id": "piaomiao_naqi", "name": "纳气吐纳", "stat": "mana", "per_level": 10.0,
+				"lore": "纳天地之气，养一身之灵。",
+				"desc": "纳气吐纳：每级提升 10 点魔法上限。",
+				"spells": [
+					{"id": "tayun_bu", "name": "踏云步", "unlock": 1,
+						"desc": "为 3 个队友附加提速状态，持续 3 回合。",
+						"lore": "云上走路，脚不能重。",
+						"targets": [{"level": 1, "count": 3}]},
+					{"id": "lingtai_qingming", "name": "灵台清明", "unlock": 30,
+						"desc": "提升自身或单个队友的封印抵抗 4 回合。",
+						"lore": "灵台清明，万念不侵。"},
+				],
+			},
+			{
+				"id": "piaomiao_xiandian", "name": "缥缈仙典", "stat": "seal_hit", "per_level": 0.2,
+				"lore": "仙府立派之本，一府镇一城。",
+				"desc": "缥缈仙典：每级提升 0.2% 封印命中。",
+				"spells": [
+					{"id": "xianfu_zhenhun", "name": "仙府镇魂", "unlock": 90,
+						"desc": "必中强控：镇压单个敌人 2 回合，使其无法行动（无视抗封，冷却 5）。",
+						"lore": "一府之力，镇一人之魂。"},
+				],
+			},
 		],
 	},
+
 	"zixiao": {
-		"passives": [
-			{"id": "zixiao_leiti", "name": "紫霄雷体", "stat": "spell_damage", "per_level": 1.5,
+		"skills": [
+			{
+				"id": "zixiao_leiti", "name": "紫霄雷体", "stat": "spell_damage", "per_level": 4.5,
 				"lore": "紫霄的弟子入门要过雷池。过得去的叫体，过不去的叫命。",
-				"desc": "雷法淬炼：每级提升 1.5 点法伤。"},
-			{"id": "tianlei_cuiti", "name": "天雷淬体", "stat": "defense", "per_level": 1.0,
-				"lore": "别人怕雷，紫霄的弟子拿雷洗澡。洗三年，皮肉翻新一遍。",
-				"desc": "雷劫炼体：每级提升 1 点防御。"},
-		],
-		"actives": [
-			{"id": "wulei_zhengfa", "name": "五雷正法", "damage": true,
-				"desc": "对单个目标降下雷法。",
-			"lore": "五雷归一道，天罡正气落。道家正统雷法讲究一个「正」字——劈谁不劈谁，得讲理。",
-				"targets": [{"level": 1, "count": 1}]},
-			{"id": "leidong_jiutian", "name": "雷动九天", "damage": true,
-				"desc": "攻击 3 个目标；技能达到 60 级后攻击 5 个目标。",
-			"lore": "雷一直动，天一直在抖。老一辈说，这是紫霄开山真人渡劫时没散掉的那一道。",
-				"targets": [{"level": 1, "count": 3}, {"level": 60, "count": 5}]},
-			{"id": "zixiao_ningshen", "name": "紫霄凝神", "buff": "spell_damage", "buff_per_level": 1.0, "buff_self": true,
-				"lore": "心聚一处，神凝一点。凝到极处，人身上会浮起一层薄薄的紫气。",
-				"desc": "进入状态：一段时间内法伤提升（随技能等级成长）。"},
+				"desc": "雷法淬炼：每级提升 4.5 点法攻。",
+				"spells": [
+					{"id": "wulei_zhengfa", "name": "五雷正法", "unlock": 1,
+						"desc": "召唤天雷轰击单个敌人，造成高额雷系法伤。",
+						"lore": "五雷归一道，天罡正气落。"},
+					{"id": "tianlei_yin", "name": "天雷引", "unlock": 30,
+						"desc": "雷法轰击单体，45% 概率额外触发一次落雷追击。",
+						"lore": "雷引雷，天引天。"},
+				],
+			},
+			{
+				"id": "zixiao_tianlei", "name": "天雷淬体", "stat": "defense", "per_level": 3.0,
+				"lore": "别人怕雷，紫霄的弟子拿雷洗澡。",
+				"desc": "雷劫炼体：每级提升 3 点物防。",
+				"spells": [
+					{"id": "leidong_jiutian", "name": "雷动九天", "unlock": 1,
+						"desc": "群体雷法，1 级 3 个、30 级 4 个、60 级 5 个。",
+						"lore": "雷一直动，天一直在抖。",
+						"targets": [{"level": 1, "count": 3}, {"level": 30, "count": 4}, {"level": 60, "count": 5}]},
+					{"id": "leiting_wanjun", "name": "雷霆万钧", "unlock": 60,
+						"desc": "高耗蓝群体雷法，固定攻击 4 个目标，单目标伤害高于雷动九天。",
+						"lore": "万钧雷霆，落下来就是一片焦土。",
+						"targets": [{"level": 60, "count": 4}]},
+				],
+			},
+			{
+				"id": "zixiao_gangqi", "name": "罡气护身", "stat": "spell_defense", "per_level": 3.0,
+				"lore": "罡气护身，万法不侵。",
+				"desc": "罡气护身：每级提升 3 点法防。",
+				"spells": [
+					{"id": "wulei_huti", "name": "五雷护体", "unlock": 1,
+						"desc": "自身 3 回合内附加雷罡护盾，受击时反弹部分雷系法伤。",
+						"lore": "雷罡绕身，打我就是打雷。"},
+					{"id": "pomo_leiyin", "name": "破魔雷印", "unlock": 30,
+						"desc": "雷法攻击单体，并驱散目标 1 个增益状态。",
+						"lore": "一印破魔，万法归虚。"},
+				],
+			},
+			{
+				"id": "zixiao_xuanyuan", "name": "玄元道心", "stat": "health", "per_level": 12.0,
+				"lore": "道心玄元，雷打不动。",
+				"desc": "玄元道心：每级提升 12 点气血上限。",
+				"spells": [
+					{"id": "leiguang_fuzu", "name": "雷光缚足", "unlock": 1,
+						"desc": "雷电攻击 2 个目标，并降低其速度 2 回合。",
+						"lore": "雷光缠足，寸步难行。",
+						"targets": [{"level": 1, "count": 2}]},
+					{"id": "tiangang_fadun", "name": "天罡法盾", "unlock": 60,
+						"desc": "为全体队友提升法术防御 3 回合。",
+						"lore": "天罡为盾，法不能伤。"},
+				],
+			},
+			{
+				"id": "zixiao_yinlei", "name": "引雷真诀", "stat": "mana", "per_level": 12.0,
+				"lore": "引雷入体，纳雷为元。",
+				"desc": "引雷真诀：每级提升 12 点魔法上限。",
+				"spells": [
+					{"id": "zixiao_ningshen", "name": "紫霄凝神", "unlock": 1,
+						"desc": "3 回合内提升自身法攻与法术暴击。",
+						"lore": "心聚一处，神凝一点。"},
+					{"id": "leishen_jiangshi", "name": "雷神降世", "unlock": 60,
+						"desc": "3 回合内大幅提升法术暴伤，但物防小幅降低。",
+						"lore": "雷神降世，先伤己，再伤人。"},
+				],
+			},
+			{
+				"id": "zixiao_shendian", "name": "紫霄神典", "stat": "crit_rate", "per_level": 0.15,
+				"lore": "紫霄立派之本，一雷一世界。",
+				"desc": "紫霄神典：每级提升 0.15% 法术暴击。",
+				"spells": [
+					{"id": "jiuxiao_shenlei", "name": "九霄神雷劫", "unlock": 90,
+						"desc": "引动九霄天劫轰击全体，造成巨额法伤并附加 2 回合「感电」持续掉血（冷却 4）。",
+						"lore": "九霄之上，雷劫落下。"},
+				],
+			},
 		],
 	},
+
 	"wanyao": {
-		"passives": [
-			{"id": "baicao_xinjing", "name": "百草心经", "stat": "healing", "per_level": 1.0,
+		"skills": [
+			{
+				"id": "wanyao_baicao", "name": "百草心经", "stat": "spell_damage", "per_level": 3.5,
 				"lore": "谷中弟子先学认草，再学辨毒，最后才学用药。认错一株草，可能就少一个同门。",
-				"desc": "百草入药：每级提升 1 点治疗量。"},
-			{"id": "yaowang_tipo", "name": "药王体魄", "stat": "hp_pct", "per_level": 0.8,
+				"desc": "百草入药：每级提升 3.5 点法攻。",
+				"spells": [
+					{"id": "huichun_jue", "name": "回春诀", "unlock": 1,
+						"desc": "为队友回复气血并附加持续回血；25/50/75 级目标数 3/4/5。",
+						"lore": "一点青气入血肉，断骨能续，枯血能生。",
+						"targets": [{"level": 1, "count": 2}, {"level": 25, "count": 3}, {"level": 50, "count": 4}, {"level": 75, "count": 5}]},
+					{"id": "ganlu_shu", "name": "甘露术", "unlock": 30,
+						"desc": "为单个队友恢复大量气血，目标当前血量越低治疗量越高。",
+						"lore": "甘露一滴，枯木回春。"},
+				],
+			},
+			{
+				"id": "wanyao_yaowang", "name": "药王体魄", "stat": "health", "per_level": 16.0,
 				"lore": "药王谷的祖师爷活了三百岁，临终只说了一句：药补不如食补，食补不如心宽。",
-				"desc": "药王淬体：每级提升 0.8% 气血上限。"},
-		],
-		"actives": [
-			{"id": "huichun_jue", "name": "回春诀", "heal": true, "hot": true,
-				"hot_base_turns": 2, "hot_turns_per_levels": 20,
-				"desc": "为队友回复气血，并附加持续回血状态（Lv.1 持续 2 回合，每 20 级 +1 回合）；目标数 1 级 2 个、25 级 3 个、50 级 4 个、75 级 5 个。",
-			"lore": "一点青气入血肉，断骨能续，枯血能生。万药谷的人走到哪里，哪里就少死人。",
-				"targets": [{"level": 1, "count": 2}, {"level": 25, "count": 3},
-						{"level": 50, "count": 4}, {"level": 75, "count": 5}]},
-			{"id": "yaowu_miman", "name": "药雾弥漫", "fixed_damage": true,
-				"desc": "造成固定伤害，攻击 2 个目标；30 级 3 个、60 级 4 个。",
-			"lore": "雾里有毒。谷里人自己闻不出来，外人一进去，眼泪先流。",
-				"targets": [{"level": 1, "count": 2}, {"level": 30, "count": 3}, {"level": 60, "count": 4}]},
-			{"id": "wanling_zhufu", "name": "万灵祝福", "buff": "damage_spell", "buff_per_level": 1.0, "buff_all": true,
-				"lore": "草木有灵，人亦有。谷里人把这份灵气分给别人用，分得越多，自己反而越旺。",
-				"desc": "为全体队友附加状态：提升伤害与法伤（随技能等级成长）。"},
+				"desc": "药王淬体：每级提升 16 点气血上限。",
+				"spells": [
+					{"id": "qisi_huisheng", "name": "起死回生", "unlock": 1,
+						"desc": "复活一名倒地的队友，并为其恢复 30% 气血。",
+						"lore": "阎王要人三更死，谷主留人到五更。"},
+					{"id": "jinzhen_dujie", "name": "金针渡劫", "unlock": 60,
+						"desc": "为全体队友回复少量气血，并随机解除 1 个负面状态。",
+						"lore": "金针渡劫，一针一命。"},
+				],
+			},
+			{
+				"id": "wanyao_qingnang", "name": "青囊医术", "stat": "defense", "per_level": 2.8,
+				"lore": "青囊所载，不只是药方，还有怎么在乱世里活下来。",
+				"desc": "青囊医术：每级提升 2.8 点物防。",
+				"spells": [
+					{"id": "yaowu_miman", "name": "药雾弥漫", "unlock": 1,
+						"desc": "释放药雾造成固定伤害，1 级 2 个、30 级 3 个、60 级 4 个。",
+						"lore": "雾里有毒。谷里人自己闻不出来，外人一进去，眼泪先流。",
+						"targets": [{"level": 1, "count": 2}, {"level": 30, "count": 3}, {"level": 60, "count": 4}]},
+					{"id": "shigu_duzhang", "name": "蚀骨毒瘴", "unlock": 30,
+						"desc": "使 3 个敌人中毒，每回合损失最大气血百分比，持续 3 回合。",
+						"lore": "骨头先烂，人还站着。"},
+				],
+			},
+			{
+				"id": "wanyao_lingcao", "name": "灵草护心", "stat": "spell_defense", "per_level": 2.8,
+				"lore": "灵草护心，百毒不侵。",
+				"desc": "灵草护心：每级提升 2.8 点法防。",
+				"spells": [
+					{"id": "wanling_zhufu", "name": "万灵祝福", "unlock": 1,
+						"desc": "为全体队友提升物攻与法攻 3 回合。",
+						"lore": "草木有灵，人亦有。",
+						"buff_all": true},
+					{"id": "lingjia_huxin", "name": "灵甲护心", "unlock": 60,
+						"desc": "为全体队友提升物防与法防 3 回合。",
+						"lore": "灵甲加身，刀枪不入。"},
+				],
+			},
+			{
+				"id": "wanyao_danding", "name": "丹鼎吐纳", "stat": "mana", "per_level": 10.0,
+				"lore": "丹鼎一开，纳气吐纳。",
+				"desc": "丹鼎吐纳：每级提升 10 点魔法上限。",
+				"spells": [
+					{"id": "qingmu_shengji", "name": "青木生机", "unlock": 1,
+						"desc": "为单个队友附加「生机」3 回合，受到致命伤害时保留 1 点气血（触发一次后消失）。",
+						"lore": "青木不死，生机不绝。"},
+					{"id": "huadu_guiyuan", "name": "化毒归元", "unlock": 30,
+						"desc": "吸取单个敌人的部分魔法，转化为自身气血。",
+						"lore": "毒能杀人，也能养人。"},
+				],
+			},
+			{
+				"id": "wanyao_shennong", "name": "神农本草经", "stat": "healing_pct", "per_level": 0.2,
+				"lore": "神农尝百草，一日遇七十毒。",
+				"desc": "神农本草经：每级提升 0.2% 治疗效果。",
+				"spells": [
+					{"id": "wanxiang_huichun", "name": "万象回春", "unlock": 90,
+						"desc": "瞬间大幅恢复全体队友气血，并复活所有倒地队友（冷却 5）。",
+						"lore": "万象回春，枯骨生肉。"},
+				],
+			},
 		],
 	},
+
 	"xingluo": {
-		"passives": [
-			{"id": "xingxiang_mogong", "name": "星象魔功", "stat": "damage_pct", "per_level": 1.0,
+		"skills": [
+			{
+				"id": "xingluo_mogong", "name": "星象魔功", "stat": "damage", "per_level": 4.5,
 				"lore": "抬头看星，低头看心。星罗教的功法就八个字，练多了，人会变得很像夜里的人。",
-				"desc": "星象入魔：每级提升 1% 伤害。"},
-			{"id": "souhun_zhou", "name": "摄魂咒", "stat": "crit_damage_bonus", "per_level": 0.5,
-				"lore": "魂不守舍的时候，一句咒就够了。教里人说这不是邪术，只是「请他过来坐坐」。",
-				"desc": "摄魂夺魄：每级提升 0.5% 暴击伤害。"},
-		],
-		"actives": [
-			{"id": "xingluo_mozhua", "name": "星罗魔爪", "damage": true, "hits": 2,
-				"desc": "对单个目标连续攻击 2 次。",
-			"lore": "爪出如星落，五指成阵。被捉住的人，往往只看见一瞬的星光。",
-				"targets": [{"level": 1, "count": 1}]},
-			{"id": "qunxing_yunluo", "name": "群星陨落", "damage": true,
-				"desc": "攻击 3 个目标；技能达到 30 级后攻击 4 个目标。",
-			"lore": "天塌下来的样子，星罗教的人见过一次。后来他们照着那个样子，练了一式。",
-				"targets": [{"level": 1, "count": 3}, {"level": 30, "count": 4}]},
-			{"id": "xingluo_shaji", "name": "星罗杀机", "buff": "crit_damage_bonus", "buff_per_level": 1.0, "buff_self": true,
-				"lore": "杀机起于星象，落于一念。练成这式的人眼睛会变得很亮，像有星在里面。",
-				"desc": "进入状态：一段时间内暴击伤害提升（随技能等级成长）。"},
+				"desc": "星象入魔：每级提升 4.5 点物攻。",
+				"spells": [
+					{"id": "xingluo_mozhua", "name": "星罗魔爪", "unlock": 1,
+						"desc": "对单个目标连续攻击 2 次。",
+						"lore": "爪出如星落，五指成阵。"},
+					{"id": "shihun_lianzhan", "name": "噬魂连斩", "unlock": 30,
+						"desc": "单体 2 连；目标带星蚀时追加 1 次带 50% 吸血的魔爪重击。",
+						"lore": "魂被咬住的时候，人是不会喊的。"},
+				],
+			},
+			{
+				"id": "xingluo_moqu", "name": "魔躯淬炼", "stat": "health", "per_level": 15.0,
+				"lore": "魔族天生血厚，星罗教把这副身子再往死里炼。",
+				"desc": "魔躯淬炼：每级提升 15 点气血上限。",
+				"spells": [
+					{"id": "qunxing_yunluo", "name": "群星陨落", "unlock": 1,
+						"desc": "攻击 3 个目标；30 级 4 个、60 级 5 个，60% 概率叠 1 层星蚀。",
+						"lore": "天塌下来的样子，星罗教的人见过一次。",
+						"targets": [{"level": 1, "count": 3}, {"level": 30, "count": 4}, {"level": 60, "count": 5}]},
+					{"id": "xinghe_daojuan", "name": "星河倒卷", "unlock": 60,
+						"desc": "对全体敌人造成物理伤害，自身当前气血越低伤害越高（最高 +60%）。",
+						"lore": "星河倒卷，命也倒卷。"},
+				],
+			},
+			{
+				"id": "xingluo_yexing", "name": "夜行身法", "stat": "speed", "per_level": 0.8,
+				"lore": "夜里走路，脚下不能有声音。",
+				"desc": "夜行身法：每级提升 0.8 点速度。",
+				"spells": [
+					{"id": "xingxiang_eyun", "name": "星象厄运", "unlock": 1,
+						"desc": "诅咒 3 个敌人，各叠 1 层星蚀（降 5% 双防，最多 3 层，持续 4 回合）。",
+						"lore": "星象一乱，人的运也就乱了。",
+						"targets": [{"level": 1, "count": 3}]},
+					{"id": "duanhun_xingyin", "name": "断魂星印", "unlock": 30,
+						"desc": "标记单个敌人 3 回合：受疗减半，且阵亡无法被复活。",
+						"lore": "印一落，魂就断了归路。"},
+				],
+			},
+			{
+				"id": "xingluo_xingchen", "name": "星辰护体", "stat": "defense", "per_level": 2.2,
+				"lore": "星辰护体，攻强守弱，以血换血。",
+				"desc": "星辰护体：每级提升 2.2 点物防。",
+				"spells": [
+					{"id": "shixue_mozhua", "name": "嗜血魔爪", "unlock": 1,
+						"desc": "物理攻击单体，35% 伤害转气血；打星蚀目标时吸血翻倍。",
+						"lore": "血是最好的药，尤其是别人的。"},
+					{"id": "anxing_hudun", "name": "暗星护盾", "unlock": 60,
+						"desc": "自身获得暗星护盾 2 回合，受击时 30% 概率反击并叠 1 层星蚀。",
+						"lore": "暗星不发光，但它一直在。"},
+				],
+			},
+			{
+				"id": "xingluo_youming", "name": "幽冥吐纳", "stat": "mana", "per_level": 8.0,
+				"lore": "幽冥吐纳，以血为引。",
+				"desc": "幽冥吐纳：每级提升 8 点魔法上限。",
+				"spells": [
+					{"id": "xingluo_shaji", "name": "星罗杀机", "unlock": 1,
+						"desc": "消耗 15% 最大气血，3 回合内暴伤 +50%、全伤害吸血 +25%。",
+						"lore": "杀机起于星象，落于一念。"},
+					{"id": "tianmo_jiangshi", "name": "天魔降世", "unlock": 60,
+						"desc": "3 回合内物攻大幅提升、免疫控制，但期间无法接受友方治疗。",
+						"lore": "天魔降世，先断自己的退路。"},
+				],
+			},
+			{
+				"id": "xingluo_tianshu", "name": "星罗天书", "stat": "crit_damage_bonus", "per_level": 0.3,
+				"lore": "星罗天书不记命，只记怎么改命。",
+				"desc": "星罗天书：每级提升 0.3% 暴击伤害。",
+				"spells": [
+					{"id": "suixing_mieshi", "name": "碎星灭世诀", "unlock": 90,
+						"desc": "引爆全场星蚀，对全体造成巨额物理伤害（每层 +30%），总伤害 20% 转护盾（冷却 4）。",
+						"lore": "星碎了，天也就没了。"},
+				],
+			},
 		],
 	},
+
 }
 ## 门派技能最高等级（与玩家等级上限一致）。
 const SECT_SKILL_MAX_LEVEL := 100
@@ -859,7 +1063,7 @@ func grid_nav(event: InputEvent, context: Node) -> bool:
 
 ## 稀有度 → 卡片样式（StyleBoxFlat），给 add_theme_stylebox_override("panel", ...) 用。
 ## ⚠ 返回的是共享 const 本体，不是副本：只能读，改属性会污染全局所有同稀有度卡片。
-## 兜底：没匹配上的值（含非法整数）返回传说样式。
+## 兜底：没匹配上的值（含非法整数）返回红色史诗样式。
 func get_tier_style(tier: UpgradeTier) -> StyleBoxFlat:
 	match tier:
 		UpgradeTier.COMMON:

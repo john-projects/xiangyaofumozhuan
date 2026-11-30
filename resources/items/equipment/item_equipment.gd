@@ -43,10 +43,6 @@ const RARE_FLAT := ["block_value", "dodge", "healing"]
 
 
 
-## 品质名与颜色（0 白 / 1 蓝 / 2 紫 / 3 粉 / 4 橙），提示卡上显示用。
-const TIER_NAMES := ["白", "蓝", "紫", "粉", "橙"]
-const TIER_COLORS := ["#d8d8d8", "#5aa9ff", "#b46bff", "#ff7bd0", "#ff9f3a"]
-
 ## 武器类型：0=不是武器，1 剑 / 2 刀 / 3 扇 / 4 枪 / 5 杖 / 6 爪。
 ## 商人面板按它给武器再分一次页签；非武器保持 0。
 @export var weapon_type := 0

@@ -1,14 +1,14 @@
 [gd_resource type="Resource" script_class="SkillData" format=3 uid="uid://brdyh12ljcyv7"]
 
 [ext_resource type="Script" uid="uid://sbgbq3puamij" path="res://resources/skills/skill_data.gd" id="1_8fi50"]
-[ext_resource type="PackedScene" path="res://scenes/effects/zixiao_ningshen/zixiao_ningshen_aura.tscn" id="2_ningshen"]
-[ext_resource type="PackedScene" path="res://scenes/effects/skill_seq/zixiao_ningshen_seq.tscn" id="9_seq"]
+[ext_resource type="Texture2D" path="res://assets/sprites/skills/sects/zixiao/zixiao_ningshen_icon.png" id="sect_icon"]
+[ext_resource type="PackedScene" path="res://scenes/effects/skill_seq/zixiao_ningshen_seq.tscn" id="original_9_seq"]
 
 [resource]
 script = ExtResource("1_8fi50")
 id = "zixiao_ningshen"
 display_name = "紫霄凝神"
-description = "凝神聚雷：3 回合内自身法伤提升（随技能等级成长）。"
+description = "3 回合内提升自身法攻与法术暴击。"
 mana_cost = 5.0
 power = 0.0
 crit_bonus = 0.0
@@ -16,9 +16,12 @@ target_mode = 2
 sect_id = "zixiao"
 sect_skill_key = "zixiao_ningshen"
 buff_stat = "spell_damage"
-buff_value = 10.0
-buff_per_level = 1.5
+buff_value = 20.0
+buff_per_level = 0.0
+buff_stat2 = "crit_rate"
+buff_value2 = 10.0
 buff_turns = 3
 tint = Color(0.8, 0.6, 1, 1)
 hit_particles = 20
-hit_effect_scene = ExtResource("9_seq")
+icon = ExtResource("sect_icon")
+hit_effect_scene = ExtResource("original_9_seq")

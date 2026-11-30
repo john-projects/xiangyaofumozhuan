@@ -1,0 +1,32 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" uid="uid://sbgbq3puamij" path="res://resources/skills/skill_data.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/sprites/skills/sects/wanyao/ganlu_shu_icon.png" id="sect_icon"]
+[ext_resource type="PackedScene" path="res://scenes/effects/sect/wanyao/ganlu_shu.tscn" id="sect_frames"]
+
+[resource]
+script = ExtResource("1_script")
+id = "ganlu_shu"
+display_name = "甘露术"
+description = "为单个队友恢复大量气血，目标当前血量越低治疗量越高。"
+mana_cost = 10.0
+power = 0.0
+crit_bonus = 0.0
+target_mode = 3
+sect_id = "wanyao"
+sect_skill_key = "ganlu_shu"
+max_targets = 1
+cooldown = 1
+heal_power = 3.00
+heal_missing_bonus = 1.00
+tint = Color(0.6, 1.0, 0.8, 1)
+hit_particles = 20
+screen_shake = 3.0
+icon = ExtResource("sect_icon")
+target_effect_scene = ExtResource("sect_frames")
+hit_effect_center = false
+hit_effect_per_hit = false
+hit_effect_per_target = false
+hit_effect_on_ground = true
+instant_hit = true
+burst_scale = 1.0

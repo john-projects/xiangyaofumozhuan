@@ -1,0 +1,33 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" uid="uid://sbgbq3puamij" path="res://resources/skills/skill_data.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/sprites/skills/sects/zixiao/wulei_huti_icon.png" id="sect_icon"]
+[ext_resource type="PackedScene" path="res://scenes/effects/sect/zixiao/wulei_huti.tscn" id="sect_frames"]
+
+[resource]
+script = ExtResource("1_script")
+id = "wulei_huti"
+display_name = "五雷护体"
+description = "自身 3 回合内附加雷罡护盾，受击时反弹部分雷系法伤。"
+mana_cost = 8.0
+power = 0.000
+crit_bonus = 0.0
+target_mode = 2
+sect_id = "zixiao"
+sect_skill_key = "wulei_huti"
+max_targets = 1
+cooldown = 3
+buff_stat = "reflect"
+buff_value = 30.0
+buff_turns = 3
+tint = Color(0.7, 0.6, 1.0, 1)
+hit_particles = 24
+screen_shake = 8.0
+icon = ExtResource("sect_icon")
+target_effect_scene = ExtResource("sect_frames")
+hit_effect_center = false
+hit_effect_per_hit = false
+hit_effect_per_target = false
+hit_effect_on_ground = true
+instant_hit = true
+burst_scale = 1.0

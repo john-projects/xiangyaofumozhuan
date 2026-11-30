@@ -1,8 +1,8 @@
 [gd_resource type="Resource" script_class="SkillData" format=3 uid="uid://dtkolshhgoepc"]
 
 [ext_resource type="Script" uid="uid://sbgbq3puamij" path="res://resources/skills/skill_data.gd" id="1_d7tyq"]
-[ext_resource type="PackedScene" path="res://scenes/effects/wanyao/huichun_jue.tscn" id="2_fx"]
-[ext_resource type="PackedScene" path="res://scenes/effects/skill_seq/huichun_jue_seq.tscn" id="9_seq"]
+[ext_resource type="Texture2D" path="res://assets/sprites/skills/sects/wanyao/huichun_jue_icon.png" id="sect_icon"]
+[ext_resource type="PackedScene" path="res://scenes/effects/skill_seq/huichun_jue_seq.tscn" id="original_9_seq"]
 
 [resource]
 script = ExtResource("1_d7tyq")
@@ -20,6 +20,7 @@ heal_power = 1.0
 hot_turns = 3
 hot_power = 0.35
 tint = Color(0.55, 1, 0.65, 1)
-target_effect_scene = ExtResource("9_seq")
+icon = ExtResource("sect_icon")
+target_effect_scene = ExtResource("original_9_seq")
 burst_scale = 1.4
 instant_hit = true

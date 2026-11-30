@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" uid="uid://sbgbq3puamij" path="res://resources/skills/skill_data.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/sprites/skills/sects/wanyao/qisi_huisheng_icon.png" id="sect_icon"]
+[ext_resource type="PackedScene" path="res://scenes/effects/sect/wanyao/qisi_huisheng.tscn" id="sect_frames"]
+
+[resource]
+script = ExtResource("1_script")
+id = "qisi_huisheng"
+display_name = "起死回生"
+description = "复活一名倒地的队友，并为其恢复 30% 气血。"
+mana_cost = 20.0
+power = 0.0
+crit_bonus = 0.0
+target_mode = 2
+sect_id = "wanyao"
+sect_skill_key = "qisi_huisheng"
+max_targets = 1
+cooldown = 3
+revive_percent = 0.30
+tint = Color(0.7, 1.0, 0.75, 1)
+hit_particles = 20
+screen_shake = 3.0
+icon = ExtResource("sect_icon")
+target_effect_scene = ExtResource("sect_frames")
+hit_effect_center = false
+hit_effect_per_hit = false
+hit_effect_per_target = false
+hit_effect_on_ground = true
+instant_hit = true
+burst_scale = 1.0

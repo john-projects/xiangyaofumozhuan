@@ -312,12 +312,7 @@ func _refresh_equip_slot(slot: Button, slot_type: int) -> void:
 	slot.disabled = false
 	slot.focus_mode = Control.FOCUS_ALL if _slot_focus_enabled else Control.FOCUS_NONE
 	slot.tooltip_text = ""      # 有属性卡就不再设原生 tooltip，免得两个框叠一起
-	var tier_color: Color = Global.TIER_COLORS.get(item.item_tier, Paper.PALE_EDGE)
-	# 底色也跟品质走（和背包方格、商人货架同一套）
-	slot.add_theme_stylebox_override("normal", EquipmentSlot.style(Paper.quality_edge(tier_color), Paper.quality_fill(tier_color, 0.24)))
-	slot.add_theme_stylebox_override("hover", EquipmentSlot.style(Paper.quality_edge(tier_color), Paper.quality_fill(tier_color, 0.39)))
-	slot.add_theme_stylebox_override("focus", EquipmentSlot.style(Paper.VERMILION, Paper.quality_fill(tier_color, 0.35)))
-	slot.add_theme_stylebox_override("pressed", EquipmentSlot.style(Paper.VERMILION, Paper.quality_fill(tier_color, 0.48)))
+	EquipmentSlot.apply_quality_style(slot, item.item_tier)
 	EquipmentSlot.update_type_label(tag, true)
 	_equip_slots.append(slot)
 
@@ -675,15 +670,7 @@ func _make_slot(item: ItemBase) -> Button:
 	slot.icon = EquipmentSlot.icon_for(item.item_icon)
 	slot.expand_icon = true
 	slot.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	# 描边颜色跟稀有度走（TIER_COLORS 是 Global 上的共享常量，只读不改）
-	var tier_color: Color = Global.TIER_COLORS.get(item.item_tier, Paper.PALE_EDGE)
-	# 底色也跟品质走：同一色相、极低透明度，既不抢图标又能分辨档次
-	var tier_bg := Paper.quality_fill(tier_color, 0.24)
-	var tier_bg_hover := Paper.quality_fill(tier_color, 0.39)
-	slot.add_theme_stylebox_override("normal", EquipmentSlot.style(Paper.quality_edge(tier_color), tier_bg))
-	slot.add_theme_stylebox_override("hover", EquipmentSlot.style(Paper.quality_edge(tier_color), tier_bg_hover))
-	slot.add_theme_stylebox_override("focus", EquipmentSlot.style(Paper.VERMILION, Paper.quality_fill(tier_color, 0.35)))
-	slot.add_theme_stylebox_override("pressed", EquipmentSlot.style(Paper.VERMILION, Paper.quality_fill(tier_color, 0.48)))
+	EquipmentSlot.apply_quality_style(slot, item.item_tier)
 
 	# 悬停 / 键盘焦点都弹同一张属性卡（TooltipManager 会把卡片锚到这个格子的右上角）
 	slot.mouse_entered.connect(TooltipManager.show_for_control.bind(slot, item))

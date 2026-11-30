@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" uid="uid://sbgbq3puamij" path="res://resources/skills/skill_data.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/sprites/skills/sects/xingluo/shixue_mozhua_icon.png" id="sect_icon"]
+[ext_resource type="PackedScene" path="res://scenes/effects/sect/xingluo/shixue_mozhua.tscn" id="sect_frames"]
+
+[resource]
+script = ExtResource("1_script")
+id = "shixue_mozhua"
+display_name = "嗜血魔爪"
+description = "物理攻击单体，35% 伤害转气血；打星蚀目标时吸血翻倍。"
+mana_cost = 8.0
+power = 1.400
+crit_bonus = 0.0
+target_mode = 0
+sect_id = "xingluo"
+sect_skill_key = "shixue_mozhua"
+max_targets = 1
+lifesteal_pct = 0.35
+lifesteal_bonus_vs_mark = 0.35
+tint = Color(0.95, 0.5, 0.8, 1)
+hit_particles = 24
+screen_shake = 6.0
+icon = ExtResource("sect_icon")
+hit_effect_scene = ExtResource("sect_frames")
+hit_effect_center = true
+hit_effect_per_hit = false
+hit_effect_per_target = false
+hit_effect_on_ground = false
+instant_hit = true
+burst_scale = 1.0
