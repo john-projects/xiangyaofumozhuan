@@ -51,7 +51,10 @@ const EquipmentSlot := preload("res://scenes/ui/equipment_slot.gd")
 @onready var item_type: RichTextLabel = %ItemType
 @onready var item_desc: RichTextLabel = %ItemDesc
 @onready var _description_top := item_desc.position.y
+@onready var _name_left := item_name.offset_left
+@onready var _type_left := item_type.offset_left
 @onready var content_margin: MarginContainer = $MarginContainer
+
 
 ## item 的 setter：把道具数据灌进卡片。
 ## 参数 value：要展示的 ItemBase；传 null 时**提前返回**（卡片保持上一次的内容，
@@ -72,14 +75,11 @@ func _set_item(value: ItemBase) -> void:
 	# 这里直接返回就不会去访问 value 的字段（老版本 hover_card.gd 少了这一步，会报错）。
 	if value == null:
 		return
+	item_type.add_theme_constant_override(&"line_separation", 2)
+	item_desc.add_theme_constant_override(&"line_separation", 4)
 	var tier_color := ItemBase.tier_color(value.item_tier)
-	item_icon.texture = EquipmentSlot.icon_for(value.item_icon)
-	icon_frame.visible = item_icon.texture != null
-	if icon_frame.visible:
-		icon_frame.add_theme_stylebox_override("panel", EquipmentSlot.outline(tier_color))
-	item_name.text = value.item_name
-	item_name.add_theme_color_override("font_color", tier_color)
 	var details: Array[String] = []
+	var description: String
 	var slot_type: int = value.get_equip_type()
 	if slot_type != ItemBase.EquipType.NONE:
 		var shown := ItemBase.equip_type_name(slot_type)
@@ -99,11 +99,28 @@ func _set_item(value: ItemBase) -> void:
 			details.append("【装备角色】%s" % value.req_characters)
 		details.append("【品质】[color=#%s]%s[/color]" % [tier_color.to_html(false), ItemBase.tier_name(value.item_tier)])
 		var stat_font_size := item_desc.get_theme_font_size("normal_font_size") + 2
-		item_desc.text = value.get_equipment_description(stat_font_size)
+		description = value.get_equipment_description(stat_font_size)
 	else:
-		item_desc.text = value.get_description()
-	item_type.text = "\n".join(details)
+		description = value.get_description()
+	show_details(value.item_name, "\n".join(details), description, value.item_icon, tier_color)
+
+
+## 背包和战斗法术共用底板、图标框和正文排版。
+func show_details(title: String, details: String, description: String, texture: Texture2D,
+		color: Color, compact_without_icon := false) -> void:
+	item_icon.texture = EquipmentSlot.icon_for(texture)
+	icon_frame.visible = item_icon.texture != null
+	if icon_frame.visible:
+		icon_frame.add_theme_stylebox_override("panel", EquipmentSlot.outline(color))
+	var compact := compact_without_icon and not icon_frame.visible
+	item_name.offset_left = 0.0 if compact else _name_left
+	item_type.offset_left = 0.0 if compact else _type_left
+	item_name.text = title
+	item_name.add_theme_color_override("font_color", color)
+	item_type.text = details
+	item_desc.text = description
 	item_type.size.y = item_type.get_content_height()
-	item_desc.position.y = maxf(_description_top, item_type.position.y + item_type.size.y + 6.0)
+	var minimum_top := 0.0 if compact else _description_top
+	item_desc.position.y = maxf(minimum_top, item_type.position.y + item_type.size.y + 6.0)
 	item_desc.size.y = item_desc.get_content_height()
 	size.y = item_desc.position.y + item_desc.size.y + content_margin.get_minimum_size().y

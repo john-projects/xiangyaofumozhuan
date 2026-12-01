@@ -8,7 +8,7 @@
 script = ExtResource("1_oy7tw")
 id = "sanchi_qingfeng"
 display_name = "三尺青锋"
-description = "飞剑斩击单个敌人，造成 2.2 倍物攻伤害。"
+description = "单体物理，2.2 倍物攻；耗蓝 6，无冷却。"
 mana_cost = 5.0
 power = 2.2
 crit_bonus = 0.05

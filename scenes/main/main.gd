@@ -84,12 +84,12 @@ const DEBUG_STARTER_WEAPON := {
 @export var enemy_pool: Array[UnitStats] = []  # 某张图没配 enemy_pool 时用这个
 @export var enemy_scale_per_map := 0.15        # 每前进一张图，敌人血量/伤害 +15%
 @export var coin_reward_per_map := 40          # 通关奖励 = coin_reward_per_map * 地图序号
-## 新档初始金币，默认 500（与 Global.coins 默认值一致）。
+## 新档初始银两，默认 500（与 Global.coins 默认值一致）。
 
 @export var starting_coins := 1_000_000
 
 # ── 等级与经验（每个角色各自，满级 100）──
-## 满级；到顶后经验不再增长（打赢只给金币）。
+## 满级；到顶后经验不再增长（打赢只给银两）。
 const MAX_LEVEL := 100
 ## 自动升级上限：1→9 级自动升；10 级起改为手动（经验攒着，面板点「升级」）。
 ## 手动的原因：门派技能要消耗角色自己的经验，自动升级会把经验吃光。
@@ -264,7 +264,7 @@ func map_index(map_id: String) -> int:
 	return 0
 
 
-## 当前难度档 = 下标 + 1。用途：金币奖励；敌人缩放只乘血量/伤害，数量另算。
+## 当前难度档 = 下标 + 1。用途：银两奖励；敌人缩放只乘血量/伤害，数量另算。
 func map_difficulty() -> int:
 	return map_index(current_map_id) + 1
 
@@ -753,7 +753,7 @@ func show_map(result_text := "", from_map_id := "", restore_position := false) -
 	world.item_sell_requested.connect(_on_item_sell_requested)
 	# 装备栏：点背包里的装备 = 穿；点已穿的栏位 = 脱（都在 GameRoot 改数据，见 equip_item）
 	world.equip_requested.connect(_on_equip_requested)
-	world.unequip_requested.connect(_on_unequip_requested)
+	world.unequip_requested.connect(_on_unequip_requested) 
 	# 门派：拜师面板里点某个队员 = 让他拜入这个 NPC 的门派（种族/已有门派由 can_join_sect 判）
 	world.sect_join_requested.connect(_on_join_sect_requested)
 	world.party_remove_requested.connect(_on_party_remove_requested)
@@ -865,7 +865,7 @@ func _capture_battle_backdrop() -> Texture2D:
 
 # ── 战斗结算 ──
 
-## 战斗结束：胜利加金币、按上阵成员发经验；失败只写文案；随后回地图原地。
+## 战斗结束：胜利加银两、按上阵成员发经验；失败只写文案；随后回地图原地。
 ## 不直接清 Battle：show_map→_swap 先 fade_out，_clear_screens 发生在信号返回后，避免在自身回调里 free 自己。
 ## ⚠ Battle 侧对 battle_ended 只发一次，这里不会重复发奖。
 func _on_battle_ended(player_won: bool) -> void:
@@ -874,7 +874,7 @@ func _on_battle_ended(player_won: bool) -> void:
 	if player_won:
 		var reward := coin_reward_per_map * map_difficulty()
 		Global.coins += reward
-		# 经验：和金币同一条公式思路（难度越高越多），另加"按敌人数量"的份（见 exp_reward）
+		# 经验：和银两同一条公式思路（难度越高越多），另加"按敌人数量"的份（见 exp_reward）
 		var exp_gain := exp_reward(_last_enemy_count)
 		# 只发给**这一场上阵**的人：每个队员各自独立升级（等级/经验按角色存，板凳不涨）
 		# 标题「战斗胜利！」由 Battle._finish_battle 发过一次，这里不再重复
@@ -887,7 +887,7 @@ func _on_battle_ended(player_won: bool) -> void:
 			if gained > 0:
 				gained_lines.append("[青色]%s[/青色] 升到 [绿色]Lv.%d[/绿色]（获得 [金色]%d 点自由属性[/金色]）" % [
 						member.name, level_of(member), gained * ATTR_FREE_PER_LEVEL])
-		lines.append("获得 [金色]%d 金币[/金色]" % reward)
+		lines.append("获得 [金色]%d 银两[/金色]" % reward)
 		# 经验拆到每个人头上，一眼能看到谁涨了多少
 		if exp_gain > 0:
 			for member in deployed:
@@ -1202,7 +1202,7 @@ static func item_can_buy(item: ItemBase, coins: int, p_equipped: Array[ItemBase]
 	if item == null:
 		return "这件东西不存在。"
 	if item.item_cost > 0 and coins < item.item_cost:
-		return "金币不够（需要 %d，现在 %d）。" % [item.item_cost, coins]
+		return "银两不够（需要 %d，现在 %d）。" % [item.item_cost, coins]
 	if p_equipped.size() >= BAG_SLOTS:
 		return "背包满了（%d 格都占着），先卖出或合成。" % BAG_SLOTS
 	return ""
@@ -1288,11 +1288,11 @@ func _on_item_buy_requested(item: ItemBase) -> void:
 		return
 	buy_item(item)
 	if world != null:
-		world.notify_shop_changed("买下了 %s（-%d 金币）。" % [item.item_name, item.item_cost])
+		world.notify_shop_changed("买下了 %s（-%d 银两）。" % [item.item_name, item.item_cost])
 
 
 # ── 卖出 ──
-## 返还比例 0.75（截断取整，21 金币卖 15）；留 25% 折旧，防止低买高卖刷钱。
+## 返还比例 0.75（截断取整，21 银两卖 15）；留 25% 折旧，防止低买高卖刷钱。
 const SELL_REFUND_RATIO := 0.75
 
 
@@ -1357,7 +1357,7 @@ func _on_item_sell_requested(item: ItemBase) -> void:
 	var price := item_sell_price(item)
 	sell_item(item)
 	if world != null:
-		world.notify_shop_changed("卖掉了 %s（+%d 金币）。" % [item.item_name, price])
+		world.notify_shop_changed("卖掉了 %s（+%d 银两）。" % [item.item_name, price])
 
 
 # ── 装备栏（每角色 6 格：头盔/武器/腰带/项链/衣服/鞋子）──
@@ -1602,8 +1602,8 @@ static func sect_skill_levels(character: UnitStats) -> Dictionary:
 	return (Global.sect_skill_levels_by_character.get(character_key(character), {}) as Dictionary).duplicate()
 
 
-## ── 门派技能升级：耗经验 + 金币，1→100；费用 = round(BASE + LINEAR×L + QUAD×L²)，六个系数即全部旋钮 ──
-## 单技能练满约 30,600 经验 + 8,600 金币，5 个全满约 15 万/4.3 万，属长期目标。
+## ── 门派技能升级：耗经验 + 银两，1→100；费用 = round(BASE + LINEAR×L + QUAD×L²)，六个系数即全部旋钮 ──
+## 单技能练满约 30,600 经验 + 8,600 银两，5 个全满约 15 万/4.3 万，属长期目标。
 const SKILL_EXP_BASE := 10.0
 const SKILL_EXP_LINEAR := 4.0
 const SKILL_EXP_QUAD := 0.03
@@ -1635,12 +1635,12 @@ static func sect_skill_upgrade_why(character: UnitStats, skill_id: String) -> St
 	if exp_of(character) < int(cost["exp"]):
 		return "经验不足（需要 %d）" % int(cost["exp"])
 	if Global.coins < int(cost["coins"]):
-		return "金币不足（需要 %d）" % int(cost["coins"])
+		return "银两不足（需要 %d）" % int(cost["coins"])
 	return ""
 
 
-## 门派技能升级唯一入口：连升 times 次，每次扣经验+金币；返回 {ok,count,why,level}。
-## times <= 0 视为无效调用（不升级，why 写明原因）；中途因经验/金币不足停下时**保留原因**。
+## 门派技能升级唯一入口：连升 times 次，每次扣经验+银两；返回 {ok,count,why,level}。
+## times <= 0 视为无效调用（不升级，why 写明原因）；中途因经验/银两不足停下时**保留原因**。
 ## 写 Global.exp/coins/技能等级表。
 static func upgrade_sect_skill(character: UnitStats, skill_id: String, times := 1) -> Dictionary:
 	var result := {"ok": false, "count": 0, "why": "", "level": 0}
@@ -1666,7 +1666,7 @@ static func upgrade_sect_skill(character: UnitStats, skill_id: String, times := 
 			result["why"] = "经验不足（需要 %d）" % int(cost["exp"])
 			break
 		if Global.coins < int(cost["coins"]):
-			result["why"] = "金币不足（需要 %d）" % int(cost["coins"])
+			result["why"] = "银两不足（需要 %d）" % int(cost["coins"])
 			break
 		Global.exp_by_character[key] = exp_of(character) - int(cost["exp"])
 		Global.coins -= int(cost["coins"])

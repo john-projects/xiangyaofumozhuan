@@ -8,7 +8,7 @@
 script = ExtResource("1_8fi50")
 id = "zixiao_ningshen"
 display_name = "紫霄凝神"
-description = "3 回合内提升自身法攻与法术暴击。"
+description = "自身法攻 +20、法术暴击 +10%，持续 3 回合；耗蓝 5。"
 mana_cost = 5.0
 power = 0.0
 crit_bonus = 0.0

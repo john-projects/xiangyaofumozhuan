@@ -8,7 +8,7 @@
 script = ExtResource("1_d7tyq")
 id = "huichun_jue"
 display_name = "回春诀"
-description = "为 2 名队友回复气血，并附加持续回血（1 级 2 回合，每 20 级 +1 回合）；25/50/75 级目标数 3/4/5。"
+description = "为队友回复气血（治疗量 ×1.0）并附加持续回血（每回合 ×0.35，3 回合）；1/25/50/75 级目标数 2/3/4/5；耗蓝 5。"
 mana_cost = 5.0
 power = 0.0
 crit_bonus = 0.0

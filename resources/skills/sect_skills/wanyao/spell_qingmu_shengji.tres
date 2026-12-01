@@ -8,7 +8,7 @@
 script = ExtResource("1_script")
 id = "qingmu_shengji"
 display_name = "青木生机"
-description = "为单个队友附加「生机」3 回合，受到致命伤害时保留 1 点气血。"
+description = "为单个队友附加「生机」3 回合：受到致命伤时保留 1 点气血，触发 1 次后消失；耗蓝 10，冷却 3。"
 mana_cost = 10.0
 power = 0.0
 crit_bonus = 0.0

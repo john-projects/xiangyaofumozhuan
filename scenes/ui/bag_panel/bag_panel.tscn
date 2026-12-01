@@ -13,15 +13,6 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_bag")
 
-[node name="Dim" type="ColorRect" parent="." unique_id=81497682]
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-color = Color(0, 0, 0, 0.35)
-
 [node name="Panel" type="Panel" parent="." unique_id=789147370]
 layout_mode = 1
 anchors_preset = 3
@@ -153,25 +144,46 @@ size_flags_vertical = 4
 theme_override_constants/separation = 10
 
 [node name="InfoRow" type="HBoxContainer" parent="Panel/Margin/VBox" unique_id=1778877166]
-layout_mode = 2
-theme_override_constants/separation = 24
-
-[node name="CoinsLabel" type="Label" parent="Panel/Margin/VBox/InfoRow" unique_id=576603496]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_font_sizes/font_size = 20
-text = "金币：0"
+theme_override_constants/separation = 8
 
-[node name="Scroll" type="ScrollContainer" parent="Panel/Margin/VBox" unique_id=183942432]
+[node name="SilverCaption" type="Label" parent="Panel/Margin/VBox/InfoRow"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 614)
+custom_minimum_size = Vector2(46, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "银两"
+vertical_alignment = 1
+
+[node name="SilverValue" type="PanelContainer" parent="Panel/Margin/VBox/InfoRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(190, 30)
+layout_mode = 2
+
+[node name="CoinsLabel" type="Label" parent="Panel/Margin/VBox/InfoRow/SilverValue" unique_id=576603496]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 19
+text = "0"
+vertical_alignment = 1
+
+[node name="GridPadding" type="MarginContainer" parent="Panel/Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/margin_top = 39
+theme_override_constants/margin_bottom = 39
+
+[node name="Scroll" type="ScrollContainer" parent="Panel/Margin/VBox/GridPadding" unique_id=183942432]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 536)
 layout_mode = 2
 size_flags_horizontal = 4
 size_flags_vertical = 4
 follow_focus = true
 horizontal_scroll_mode = 0
 
-[node name="Grid" type="GridContainer" parent="Panel/Margin/VBox/Scroll" unique_id=1164863150]
+[node name="Grid" type="GridContainer" parent="Panel/Margin/VBox/GridPadding/Scroll" unique_id=1164863150]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_constants/h_separation = 10

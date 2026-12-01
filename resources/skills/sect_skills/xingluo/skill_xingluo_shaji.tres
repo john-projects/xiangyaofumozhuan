@@ -8,7 +8,7 @@
 script = ExtResource("1_ibscm")
 id = "xingluo_shaji"
 display_name = "星罗杀机"
-description = "消耗 15% 最大气血，3 回合内暴伤 +50%、全伤害吸血 +25%。"
+description = "消耗 15% 最大气血；3 回合内暴击伤害 +50%、全伤害吸血 +25%；耗蓝 5。"
 mana_cost = 5.0
 power = 0.0
 crit_bonus = 0.0

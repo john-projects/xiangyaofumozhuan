@@ -8,7 +8,7 @@
 script = ExtResource("1_script")
 id = "lingjia_huxin"
 display_name = "灵甲护心"
-description = "为全体队友提升物防与法防 3 回合。"
+description = "全体队友物防 +100、法防 +100，持续 3 回合；耗蓝 12，冷却 3。"
 mana_cost = 12.0
 power = 0.0
 crit_bonus = 0.0

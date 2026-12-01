@@ -8,7 +8,7 @@
 script = ExtResource("1_script")
 id = "shixin_zhou"
 display_name = "失心咒"
-description = "封印单体法术，同时降低其物防与法防 3 回合。"
+description = "封印单体法术 3 回合（80%）；降低其物防、法防各 120，持续 3 回合；耗蓝 10，冷却 3。"
 mana_cost = 10.0
 power = 0.000
 crit_bonus = 0.0

@@ -8,7 +8,7 @@
 script = ExtResource("1_script")
 id = "tianmo_jiangshi"
 display_name = "天魔降世"
-description = "3 回合内物攻大幅提升、免疫控制，但期间无法接受友方治疗。"
+description = "3 回合内伤害 +40%、免疫控制，但无法接受友方治疗；耗蓝 12，冷却 3。"
 mana_cost = 12.0
 power = 0.000
 crit_bonus = 0.0

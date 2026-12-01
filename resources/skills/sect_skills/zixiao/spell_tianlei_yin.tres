@@ -8,7 +8,7 @@
 script = ExtResource("1_script")
 id = "tianlei_yin"
 display_name = "天雷引"
-description = "雷法轰击单体，45% 概率额外触发一次落雷追击。"
+description = "单体雷法 1.6 倍法攻；45% 概率追加一次 0.8 倍落雷；耗蓝 8，冷却 1。"
 mana_cost = 8.0
 power = 1.600
 crit_bonus = 0.0

@@ -8,7 +8,7 @@
 script = ExtResource("1_script")
 id = "suixing_mieshi"
 display_name = "碎星灭世诀"
-description = "引爆全场星蚀，对全体造成巨额物理伤害（每层 +30%），总伤害 20% 转护盾（冷却 4）。"
+description = "引爆全场星蚀，对全体造成 1.5 倍物理伤害（每层 +30%），并将 20% 伤害转化为护盾；耗蓝 20，冷却 4。"
 mana_cost = 20.0
 power = 1.500
 crit_bonus = 0.0

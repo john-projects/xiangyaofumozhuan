@@ -8,7 +8,7 @@
 script = ExtResource("1_script")
 id = "xinghe_daojuan"
 display_name = "星河倒卷"
-description = "对全体敌人造成物理伤害，自身气血越低伤害越高（最高 +60%）。"
+description = "全体物理伤害，每目标 1.2 倍物攻；自身每损失 1% 气血，伤害 +0.6%（最多 +60%）；耗蓝 16，冷却 3。"
 mana_cost = 16.0
 power = 1.200
 crit_bonus = 0.0

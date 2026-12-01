@@ -8,7 +8,7 @@
 script = ExtResource("1_script")
 id = "qingxin_zhou"
 display_name = "清心咒"
-description = "解除单个队友的封印及所有负面状态。"
+description = "解除单个队友的封印及所有负面状态；耗蓝 8，冷却 2。"
 mana_cost = 8.0
 power = 0.000
 crit_bonus = 0.0

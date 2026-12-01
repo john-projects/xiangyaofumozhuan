@@ -8,7 +8,7 @@
 script = ExtResource("1_script")
 id = "pomo_leiyin"
 display_name = "破魔雷印"
-description = "雷法攻击单体，并驱散目标 1 个增益状态。"
+description = "单体雷法 1.2 倍法攻；驱散目标 1 个增益；耗蓝 8，冷却 2。"
 mana_cost = 8.0
 power = 1.200
 crit_bonus = 0.0

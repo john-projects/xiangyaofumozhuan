@@ -43,7 +43,7 @@ theme_override_constants/margin_bottom = 16
 [node name="Content" type="VBoxContainer" parent="Panel/Margin" unique_id=1515542531]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_constants/separation = 8
+theme_override_constants/separation = 12
 
 [node name="TitleLabel" type="Label" parent="Panel/Margin/Content" unique_id=1878949310]
 unique_name_in_owner = true
@@ -66,7 +66,7 @@ horizontal_scroll_mode = 0
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_constants/separation = 8
+theme_override_constants/separation = 10
 
 [node name="Footer" type="HBoxContainer" parent="Panel/Margin/Content"]
 layout_mode = 2
@@ -77,12 +77,14 @@ unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"PaperKey"
 text = "C"
+vertical_alignment = 1
 
 [node name="CloseHint" type="Label" parent="Panel/Margin/Content/Footer"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 15
 text = "关闭属性"
+vertical_alignment = 1
 
 [node name="Spacer" type="Control" parent="Panel/Margin/Content/Footer"]
 layout_mode = 2
@@ -91,10 +93,10 @@ mouse_filter = 2
 
 [node name="SkillButton" type="Button" parent="Panel/Margin/Content/Footer"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(104, 34)
+custom_minimum_size = Vector2(100, 30)
 layout_mode = 2
 theme_type_variation = &"PaperPrimary"
-theme_override_font_sizes/font_size = 18
+theme_override_font_sizes/font_size = 17
 text = "技能"
 
 [node name="SectSkills" parent="." instance=ExtResource("3_sect")]

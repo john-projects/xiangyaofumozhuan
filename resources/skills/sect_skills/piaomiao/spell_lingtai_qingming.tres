@@ -8,7 +8,7 @@
 script = ExtResource("1_script")
 id = "lingtai_qingming"
 display_name = "灵台清明"
-description = "提升自身或单个队友的封印抵抗 4 回合。"
+description = "自身或单个队友封印抵抗 +30%，持续 4 回合；耗蓝 8，冷却 2。"
 mana_cost = 8.0
 power = 0.000
 crit_bonus = 0.0

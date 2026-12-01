@@ -8,7 +8,7 @@
 script = ExtResource("1_script")
 id = "jianyu"
 display_name = "落英剑雨"
-description = "剑气攻击 3 个目标。"
+description = "群体物理，攻击 3 个目标，每目标 1.2 倍物攻；耗蓝 10，冷却 1。"
 mana_cost = 10.0
 power = 1.200
 crit_bonus = 0.0

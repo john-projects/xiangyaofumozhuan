@@ -263,7 +263,7 @@ vertical_alignment = 1
 [node name="Coins" type="Label" parent="Frame/Margin/Content/Pages/SectPage/Wallet"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 18
-text = "可用金币"
+text = "可用银两"
 custom_minimum_size = Vector2(114, 0)
 
 [node name="OwnedCoins" type="Label" parent="Frame/Margin/Content/Pages/SectPage/Wallet"]
@@ -280,7 +280,7 @@ vertical_alignment = 1
 [node name="CoinsCost" type="Label" parent="Frame/Margin/Content/Pages/SectPage/Wallet"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 18
-text = "升级所需金币"
+text = "升级所需银两"
 custom_minimum_size = Vector2(114, 0)
 
 [node name="NeedCoins" type="Label" parent="Frame/Margin/Content/Pages/SectPage/Wallet"]

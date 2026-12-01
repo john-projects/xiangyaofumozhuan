@@ -332,24 +332,34 @@ func _select_spell(index: int) -> void:
 
 func _render_description(entry: Dictionary) -> void:
 	_detail_scroll.scroll_vertical = 0
-	%DetailTitle.text = "法术说明" if _spell_index >= 0 else "技能说明"
+	# 说明卡标题（第一行“技能说明/法术说明”）由【技能】【效果】标签取代，不再显示。
+	%DetailTitle.visible = false
 	if entry.is_empty():
 		_description.text = "拜师后可在这里查看和升级师门技能。" if _sect_id.is_empty() else "此门派暂无可学习的技能。"
 		return
 	if _spell_index >= 0:
 		var spell: Dictionary = _related[_spell_index]
-		_description.text = "%s\n%s" % [spell["name"], spell.get("desc", "")]
+		var spell_lore := String(spell.get("lore", ""))
+		if spell_lore.is_empty():
+			spell_lore = String(spell.get("desc", ""))
+		_description.text = _skill_text(String(spell.get("name", "")), spell_lore,
+				String(spell.get("effect", "")))
 		return
 	var heading := String(entry["name"])
-	var desc := String(entry.get("desc", ""))
 	var lore := String(entry.get("lore", ""))
-	var lines: Array[String] = [heading]
-	if not lore.is_empty():
-		lines.append(lore)
-	if not desc.is_empty():
-		lines.append(desc)
+	if lore.is_empty():
+		lore = String(entry.get("desc", ""))
+	_description.text = _skill_text(heading, lore, String(entry.get("effect", "")))
 
-	_description.text = "\n".join(lines)
+
+## 说明卡正文：技能名 + 修仙说明 + 数值效果。
+func _skill_text(name: String, desc: String, effect: String) -> String:
+	var lines: Array[String] = ["【技能】%s" % name]
+	if not desc.is_empty():
+		lines.append("【说明】%s" % desc)
+	if not effect.is_empty():
+		lines.append("【效果】%s" % effect)
+	return "\n".join(lines)
 
 
 func refresh_budget() -> void:

@@ -8,7 +8,7 @@
 script = ExtResource("1_script")
 id = "dingshen_fu"
 display_name = "定身符"
-description = "封印单个目标的物理与法术，2 回合。"
+description = "封印单体物理与法术 2 回合；基础命中 75%；耗蓝 10，冷却 3。"
 mana_cost = 10.0
 power = 0.000
 crit_bonus = 0.0

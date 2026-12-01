@@ -8,7 +8,7 @@
 script = ExtResource("1_367tr")
 id = "taixu_shenjian"
 display_name = "太虚神剑"
-description = "4 段斩击，目标已损气血越多伤害越高；击杀返还 50% 冷却。"
+description = "单体 4 段斩击，每段 0.6/0.7/0.8/0.9 倍物攻；目标每损失 1% 气血，伤害 +0.5%（最多 +50%）；耗蓝 5，冷却 4；击杀返还 50% 冷却。"
 mana_cost = 5.0
 power = 0.8
 sect_id = "taixu"

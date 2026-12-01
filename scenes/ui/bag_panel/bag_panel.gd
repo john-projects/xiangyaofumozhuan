@@ -3,6 +3,7 @@ class_name BagPanel
 
 const Paper := preload("res://styles/paper_ui.gd")
 const EquipmentSlot := preload("res://scenes/ui/equipment_slot.gd")
+const ValueField := preload("res://styles/value_field.gd")
 
 ## 背包面板：方格背包（8 列 × 15 行 = 120 格）+ 角色区（形象 + 左右各 3 个装备栏）。
 ## 只读展示：不改游戏数据，点击只发信号，卖 / 穿 / 脱的规则由 WorldMap 与 GameRoot 决定。
@@ -26,7 +27,7 @@ signal close_requested
 const GRID_COLUMNS := 8
 ## 一屏显示的行数，只影响滚动区可见高度；视口不够时 _apply_window_geometry() 会自动调小。
 ## 总格数见 GameRoot.BAG_SLOTS（120），格子全部画出，其余靠滚动。
-const VISIBLE_ROWS := 8
+const VISIBLE_ROWS := 7
 ## 格子间距（横纵共用）。
 const GRID_SEPARATION := 10
 ## 背包格子边长。68 是按 1920×1080 反推的上限；别和 EQUIP_SLOT_SIZE 合并。
@@ -57,7 +58,7 @@ const ARROW_WIDTH := 44.0
 const ARROW_HEIGHT := 60.0
 ## 角色区各块之间的间距。
 const PLAYER_ROW_SEPARATION := 16.0
-## 角色区总高（金币已挪到信息行）。
+## 角色区总高（银两已挪到信息行）。
 const PLAYER_ROW_HEIGHT := PLAYER_FRAME_HEIGHT
 
 # ── 全队头像选择器（点形象框弹出）──
@@ -76,7 +77,7 @@ const WINDOW_PADDING_V := 16.0
 ## 标题行 / 信息行的高度。
 const TITLE_ROW_HEIGHT := 44.0
 const SHORTCUT_HEIGHT := 24.0
-const INFO_ROW_HEIGHT := 26.0
+const INFO_ROW_HEIGHT := ValueField.HEIGHT
 ## VBox 块间距（.tscn 同值）。
 const VBOX_SEPARATION := 8.0
 ## 竖直滚动条预留宽度，免得挤掉最后一列。
@@ -91,6 +92,7 @@ const TOAST_RISE := 150.0
 ## 统一的弹窗消息外观（四处共用一套）。
 const UiToast := preload("res://scenes/shared/ui_toast.gd")
 @onready var grid: GridContainer = %Grid
+@onready var grid_padding: MarginContainer = %GridPadding
 ## 角色区节点可能缺失（场景被旧副本覆盖），缺失就整块跳过。
 @onready var player_view: TextureRect = get_node_or_null(^"%PlayerView") as TextureRect
 @onready var player_fallback: Label = get_node_or_null(^"%PlayerFallback") as Label
@@ -109,6 +111,7 @@ var scroll: ScrollContainer
 var _slots: Array[Control] = []
 ## 已穿装备的装备栏（空栏位 disabled，不进焦点环）。
 var _equip_slots: Array[Control] = []
+var _balance_field := ValueField.new()
 ## 格子是否允许拿焦点。刷新装备栏时要按它设 FOCUS_ALL/NONE，否则会冲掉交易确认框的模态状态。
 var _slot_focus_enabled := true
 
@@ -127,6 +130,10 @@ func _ready() -> void:
 	Paper.add_panel_pattern($Panel)
 	hide()
 	Paper.style_heading(count_label, "囊")
+	Paper.bind(self, _balance_field.refresh_skin)
+	%InfoRow.add_theme_constant_override("separation", ValueField.GAP)
+	_balance_field.style_caption(%SilverCaption, ValueField.SHORT_CAPTION_WIDTH)
+	_balance_field.style_value(%SilverValue, coins_label, HORIZONTAL_ALIGNMENT_LEFT)
 	Paper.add_shortcut($Panel/Margin/VBox, "B", "关闭背包")
 	_ensure_scroll()          # 内部会把"可见行数 / 跟随焦点 / 禁横向滚动"都配好
 	_build_equip_slots()
@@ -155,7 +162,7 @@ func _ready() -> void:
 
 
 ## 按背包内容重建方格并显示。items 只读；capacity 是总格数（空格也画）；members 是团队名册（引用）。
-## 副作用：show、刷新金币/格数/装备栏、清空重建 %Grid、滚动回顶、重算窗口。
+## 副作用：show、刷新银两/格数/装备栏、清空重建 %Grid、滚动回顶、重算窗口。
 ## ⚠ 不重置 _view_index、不清提示文字（买卖会连续重建）；要重置请显式调 reset_view() / clear_message()。
 func show_bag(items: Array[ItemBase], capacity: int, members: Array[UnitStats] = []) -> void:
 	show()
@@ -166,7 +173,7 @@ func show_bag(items: Array[ItemBase], capacity: int, members: Array[UnitStats] =
 	_refresh_player_view()
 	_refresh_equip_slots()    # 装备栏显示的是"当前展示的角色"那一套
 	count_label.text = "背包　%d/%d" % [items.size(), capacity]
-	coins_label.text = "金币：%d" % Global.coins
+	refresh_coins()
 	_slots.clear()
 	for child in grid.get_children():
 		grid.remove_child(child)
@@ -196,9 +203,9 @@ func show_character(character: UnitStats) -> void:
 	_refresh_equip_slots()
 
 
-## 只刷新金币（比重建 120 格省）。参数 -1 表示读 Global.coins。
+## 只刷新银两（比重建 120 格省）。参数 -1 表示读 Global.coins。
 func refresh_coins(coins := -1) -> void:
-	coins_label.text = "金币：%d" % (Global.coins if coins < 0 else coins)
+	coins_label.text = str(Global.coins if coins < 0 else coins)
 
 
 ## 开关背包格子与已穿装备栏的键盘焦点。交易确认框弹出时关掉（模态只留确定 / 取消），平时开着。
@@ -262,7 +269,7 @@ func _make_equip_slot(slot_type: int) -> Button:
 	slot.custom_minimum_size = Vector2(EQUIP_SLOT_SIZE, EQUIP_SLOT_SIZE)
 	slot.expand_icon = true
 	slot.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	# 栏位名（永远显示，玩家一眼知道这格收什么）
+	# 空栏位显示部位名。
 	EquipmentSlot.add_type_label(slot, slot_type)
 	# 点一下 = 请求脱下（能不能脱、脱到哪由 GameRoot.unequip_slot() 判定）
 	slot.pressed.connect(func() -> void: unequip_requested.emit(slot_type))
@@ -293,6 +300,8 @@ func _refresh_equip_slot(slot: Button, slot_type: int) -> void:
 	var tag := slot.get_node_or_null("SlotTypeLabel") as Label
 	var character := current_character()
 	var item: ItemBase = GameRoot.equipment_in(character, slot_type)
+	if tag != null:
+		tag.visible = item == null
 
 	if item == null:
 		slot.icon = null
@@ -313,7 +322,6 @@ func _refresh_equip_slot(slot: Button, slot_type: int) -> void:
 	slot.focus_mode = Control.FOCUS_ALL if _slot_focus_enabled else Control.FOCUS_NONE
 	slot.tooltip_text = ""      # 有属性卡就不再设原生 tooltip，免得两个框叠一起
 	EquipmentSlot.apply_quality_style(slot, item.item_tier)
-	EquipmentSlot.update_type_label(tag, true)
 	_equip_slots.append(slot)
 
 
@@ -590,8 +598,9 @@ func _apply_window_geometry() -> void:
 		return
 	var view := get_viewport_rect().size
 	# ① 先决定背包能显示几行：除了滚动区，其它部分（标题/角色区/信息行/边距）是固定高度
+	var grid_insets := grid_padding.get_theme_constant("margin_top") + grid_padding.get_theme_constant("margin_bottom")
 	var fixed := TITLE_ROW_HEIGHT + PLAYER_ROW_HEIGHT + INFO_ROW_HEIGHT \
-			+ SHORTCUT_HEIGHT + VBOX_SEPARATION * 4.0 + WINDOW_PADDING_V * 2.0 + WINDOW_MARGIN * 2.0
+			+ SHORTCUT_HEIGHT + grid_insets + VBOX_SEPARATION * 4.0 + WINDOW_PADDING_V * 2.0 + WINDOW_MARGIN * 2.0
 	var row_height := SLOT_SIZE + GRID_SEPARATION
 	var rows_budget := int(floor((view.y - fixed + GRID_SEPARATION) / row_height))
 	var rows := clampi(rows_budget, 1, VISIBLE_ROWS)

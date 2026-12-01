@@ -8,7 +8,7 @@
 script = ExtResource("1_script")
 id = "hengsao_qianjun"
 display_name = "横扫千军"
-description = "消耗 10% 气血，对单个目标连续 3 次斩击，每段暴击率递增；用后虚弱 1 回合。"
+description = "单体 3 段斩击，每段 0.8/1.0/1.2 倍物攻；暴击率逐段 +10%/+20%/+30%；消耗自身 10% 气血，用后虚弱 1 回合；冷却 2。"
 mana_cost = 10.0
 crit_bonus = 0.0
 target_mode = 0

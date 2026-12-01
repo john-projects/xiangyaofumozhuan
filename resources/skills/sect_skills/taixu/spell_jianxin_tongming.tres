@@ -8,7 +8,7 @@
 script = ExtResource("1_script")
 id = "jianxin_tongming"
 display_name = "剑心通明"
-description = "解除自身异常，并提升暴击伤害 3 回合。"
+description = "解除自身 1 个负面；暴击伤害 +40%，持续 3 回合；耗蓝 8，冷却 2。"
 mana_cost = 8.0
 crit_bonus = 0.0
 target_mode = 2

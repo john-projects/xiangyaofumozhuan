@@ -8,7 +8,7 @@
 script = ExtResource("1_8hg4r")
 id = "fengling_jue"
 display_name = "封灵诀"
-description = "封印单个目标的法术，3 回合内无法施法。"
+description = "封印单体法术 3 回合；基础命中 75%；耗蓝 5。"
 mana_cost = 5.0
 power = 0.0
 crit_bonus = 0.0

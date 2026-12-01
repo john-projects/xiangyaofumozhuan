@@ -8,7 +8,7 @@
 script = ExtResource("1_script")
 id = "xingxiang_eyun"
 display_name = "星象厄运"
-description = "诅咒 3 个敌人，各叠 1 层星蚀（降 5% 双防，最多 3 层，持续 4 回合）。"
+description = "诅咒 3 个敌人，各叠 1 层星蚀（每层降 5% 双防，最多 3 层，持续 4 回合）；耗蓝 10，冷却 2。"
 mana_cost = 10.0
 power = 0.000
 crit_bonus = 0.0

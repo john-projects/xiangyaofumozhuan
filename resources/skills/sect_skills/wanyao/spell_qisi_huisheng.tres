@@ -8,7 +8,7 @@
 script = ExtResource("1_script")
 id = "qisi_huisheng"
 display_name = "起死回生"
-description = "复活一名倒地的队友，并为其恢复 30% 气血。"
+description = "复活 1 名倒地队友，恢复其 30% 气血；耗蓝 20，冷却 3。"
 mana_cost = 20.0
 power = 0.0
 crit_bonus = 0.0

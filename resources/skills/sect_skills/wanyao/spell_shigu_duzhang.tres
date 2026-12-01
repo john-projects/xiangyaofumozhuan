@@ -8,7 +8,7 @@
 script = ExtResource("1_script")
 id = "shigu_duzhang"
 display_name = "蚀骨毒瘴"
-description = "使 3 个敌人中毒，每回合损失最大气血百分比，持续 3 回合。"
+description = "使 3 个敌人中毒 3 回合，每回合损失 4% 最大气血；耗蓝 12，冷却 2。"
 mana_cost = 12.0
 power = 0.0
 crit_bonus = 0.0

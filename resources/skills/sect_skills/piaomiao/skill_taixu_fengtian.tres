@@ -8,7 +8,7 @@
 script = ExtResource("1_2iahc")
 id = "taixu_fengtian"
 display_name = "太虚封天"
-description = "封天诀：对全体敌人各判定一次封印。"
+description = "群体封印，对全体敌人各判定一次，基础命中 50%；耗蓝 5。"
 mana_cost = 5.0
 power = 0.0
 crit_bonus = 0.0

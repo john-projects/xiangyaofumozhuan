@@ -8,7 +8,7 @@
 script = ExtResource("1_script")
 id = "jinzhen_dujie"
 display_name = "金针渡劫"
-description = "为全体队友回复少量气血，并随机解除 1 个负面状态。"
+description = "全体队友回复少量气血（治疗量 ×0.8），并随机解除 1 个负面；耗蓝 16，冷却 3。"
 mana_cost = 16.0
 power = 0.0
 crit_bonus = 0.0

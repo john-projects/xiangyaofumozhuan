@@ -8,7 +8,7 @@
 script = ExtResource("1_script")
 id = "yunyong_fengqi"
 display_name = "云涌风起"
-description = "对单体造成高额固定伤害，并降低其速度 2 回合。"
+description = "单体固定伤害 24 + 2.2×等级；降低目标速度 50，持续 2 回合；耗蓝 10。"
 mana_cost = 10.0
 power = 0.000
 crit_bonus = 0.0

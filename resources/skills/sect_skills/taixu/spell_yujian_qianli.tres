@@ -8,7 +8,7 @@
 script = ExtResource("1_script")
 id = "yujian_qianli"
 display_name = "御剑千里"
-description = "斩击单个敌人，下回合出手速度提高。"
+description = "自身速度 +50，持续 1 回合；耗蓝 10，冷却 3。"
 mana_cost = 10.0
 power = 1.0
 crit_bonus = 0.0

@@ -8,7 +8,7 @@
 script = ExtResource("1_script")
 id = "tayun_bu"
 display_name = "踏云步"
-description = "为 3 个队友附加提速状态，持续 3 回合。"
+description = "为 3 个队友速度 +30，持续 3 回合；耗蓝 10，冷却 2。"
 mana_cost = 10.0
 power = 0.000
 crit_bonus = 0.0

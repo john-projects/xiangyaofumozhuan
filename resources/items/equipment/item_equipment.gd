@@ -13,6 +13,10 @@
 extends ItemBase
 class_name ItemEquipment
 
+const MAIN_STAT_COLOR := "#e5ee4c"
+const BASE_STAT_COLOR := "#53a6cf"
+const AFFIX_COLOR := "#cd81c8"
+
 ## 各部位的固定主属性字段（预览时只有这些是确定的，其余都算随机词条）。
 const SLOT_MAINS := {
 	1: ["defense", "mana"],                    # 头盔
@@ -154,7 +158,7 @@ func get_equipment_description(stat_font_size: int = 0) -> String:
 	if stats.is_empty():
 		lines.append("[color=gray]（这件装备没有属性加成）[/color]")
 	else:
-		var stat_text := "\n".join(stats)
+		var stat_text := "[b]%s[/b]" % "\n".join(stats)
 		if stat_font_size > 0:
 			stat_text = "[font_size=%d]%s[/font_size]" % [stat_font_size, stat_text]
 		lines.append(stat_text)
@@ -164,19 +168,19 @@ func get_equipment_description(stat_font_size: int = 0) -> String:
 func _rolled_stat_lines() -> Array[String]:
 	var lines: Array[String] = []
 
-	# ① 白品质固定主属性
+	# ① 固定主属性
 	for entry in [[attack, "物伤", ""], [spell_damage, "法伤", ""], [defense, "防御", ""],
 			[spell_defense, "法防", ""], [health, "气血", ""], [mana, "魔法", ""], [speed, "速度", ""]]:
 		if int(entry[0]) != 0:
-			lines.append("[color=white]%s +%d[/color]" % [entry[1], int(entry[0])])
+			lines.append("[color=%s]%s +%d[/color]" % [MAIN_STAT_COLOR, entry[1], int(entry[0])])
 
 	# ② 蓝品质双加基础属性
 	for pair in [[attr_con, "体质"], [attr_mag, "魔力"], [attr_str, "力量"],
 			[attr_end, "耐力"], [attr_agi, "敏捷"]]:
 		if int(pair[0]) != 0:
-			lines.append("[color=#88e19c]%s +%d[/color]" % [pair[1], int(pair[0])])
+			lines.append("[color=%s]%s +%d[/color]" % [BASE_STAT_COLOR, pair[1], int(pair[0])])
 
-	# ③ 紫/粉/橙 稀有词条
+	# ③ 紫/红/橙 稀有词条
 	for entry in [
 		[crit_chance, "暴击率", "%"],
 		[crit_damage_bonus, "暴击伤害", "%"],
@@ -194,22 +198,22 @@ func _rolled_stat_lines() -> Array[String]:
 		[spell_pct, "法伤", "%"],
 	]:
 		if float(entry[0]) != 0.0:
-			lines.append("[color=#f1cd77]%s +%s%s[/color]" % [
-				entry[1], _num(float(entry[0])), entry[2]])
+			lines.append("[color=%s]%s +%s%s[/color]" % [
+				AFFIX_COLOR, entry[1], _num(float(entry[0])), entry[2]])
 
 	return lines
 
 
 ## 未掷骰时的预览：主属性固定照常显示，基础属性和稀有词条显示随机区间。
 func _preview_stat_lines() -> Array[String]:
-	var stat_lines: Array[String] = []
+	var lines: Array[String] = []
 
 	# ① 主属性：只显示该部位的固定项，且按品质算好、不随机
 	var main_fields: Array = SLOT_MAINS.get(int(equip_type), [])
 	for key in main_fields:
 		var v := int(get(key))
 		if v != 0:
-			stat_lines.append("[color=white]%s +%d[/color]" % [_stat_name(key), v])
+			lines.append("[color=%s]%s +%d[/color]" % [MAIN_STAT_COLOR, _stat_name(key), v])
 
 	# ② 基础属性：随机，±50%（条数固定）
 	var attr_count := 0
@@ -222,14 +226,14 @@ func _preview_stat_lines() -> Array[String]:
 		var lo := maxi(1, int(round(attr_max * 0.5)))
 		var hi := maxi(lo, int(round(attr_max * 1.5)))
 		for i in attr_count:
-			stat_lines.append("[color=#88e19c]随机基础属性（%d~%d）[/color]" % [lo, hi])
+			lines.append("[color=%s]随机基础属性（%d~%d）[/color]" % [BASE_STAT_COLOR, lo, hi])
 
-	# ③ 稀有词条：条数由品质决定（紫 1 / 粉 2 / 橙 3），种类与数值都随机
+	# ③ 稀有词条：条数由品质决定（紫 1 / 红 2 / 橙 3），种类与数值都随机
 	var rare_count := maxi(0, int(item_tier) - 1)
 	for i in rare_count:
-		stat_lines.append("[color=#f1cd77]随机词条[/color]")
+		lines.append("[color=%s]随机词条[/color]" % AFFIX_COLOR)
 
-	return stat_lines
+	return lines
 
 
 ## 属性字段 → 中文名（预览用）。

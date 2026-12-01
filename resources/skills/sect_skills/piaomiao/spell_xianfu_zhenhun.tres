@@ -8,7 +8,7 @@
 script = ExtResource("1_script")
 id = "xianfu_zhenhun"
 display_name = "仙府镇魂"
-description = "必中强控：镇压单个敌人 2 回合，使其无法行动（无视抗封，冷却 5）。"
+description = "必中封印单体 2 回合，无视抗封；耗蓝 20，冷却 5。"
 mana_cost = 20.0
 power = 0.000
 crit_bonus = 0.0

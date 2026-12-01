@@ -8,7 +8,7 @@
 script = ExtResource("1_script")
 id = "wanjian_guizong"
 display_name = "万剑归宗"
-description = "攻击 4 个目标；主目标 130%，其余 3 个 70% 溅射。"
+description = "攻击 4 个目标；主目标 1.3 倍物攻，其余 3 个 0.91 倍；耗蓝 16，冷却 3；击杀任一目标清空冷却。"
 mana_cost = 16.0
 power = 1.300
 crit_bonus = 0.0

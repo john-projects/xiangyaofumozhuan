@@ -179,7 +179,7 @@ func _color_for(text: String) -> Color:
 		return Color(CN_COLORS["红色"])
 	if text.contains("升级") or text.contains("等级"):
 		return Color(CN_COLORS["青色"])
-	if text.contains("金币") or text.contains("获得") or text.contains("奖励") \
+	if text.contains("银两") or text.contains("获得") or text.contains("奖励") \
 			or text.begins_with("欢迎") or text.begins_with("【开局】") or text.begins_with("抵达") \
 			or text.contains("买下") or text.contains("卖出"):
 		return Color(CN_COLORS["金色"])

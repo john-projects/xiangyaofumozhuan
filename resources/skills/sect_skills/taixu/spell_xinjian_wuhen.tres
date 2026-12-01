@@ -8,7 +8,7 @@
 script = ExtResource("1_script")
 id = "xinjian_wuhen"
 display_name = "心剑无痕"
-description = "点杀单体，无视 25% 物防。"
+description = "单体 2.6 倍物攻；无视 25% 物防；耗蓝 12，冷却 2。"
 mana_cost = 12.0
 power = 2.600
 crit_bonus = 0.0

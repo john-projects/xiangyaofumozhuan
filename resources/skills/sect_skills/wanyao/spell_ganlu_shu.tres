@@ -8,7 +8,7 @@
 script = ExtResource("1_script")
 id = "ganlu_shu"
 display_name = "甘露术"
-description = "为单个队友恢复大量气血，目标当前血量越低治疗量越高。"
+description = "单体回复气血（治疗量 ×3.0）；目标每损失 1% 气血，治疗 +1%（最多 +100%）；耗蓝 10，冷却 1。"
 mana_cost = 10.0
 power = 0.0
 crit_bonus = 0.0

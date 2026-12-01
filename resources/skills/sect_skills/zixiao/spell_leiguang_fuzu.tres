@@ -8,7 +8,7 @@
 script = ExtResource("1_script")
 id = "leiguang_fuzu"
 display_name = "雷光缚足"
-description = "雷电攻击 2 个目标，并降低其速度 2 回合。"
+description = "雷击 2 个目标，每目标 0.9 倍法攻；降低其速度 40，持续 2 回合；耗蓝 10，冷却 1。"
 mana_cost = 10.0
 power = 0.900
 crit_bonus = 0.0

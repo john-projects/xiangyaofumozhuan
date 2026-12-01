@@ -152,7 +152,7 @@ theme_override_constants/separation = 16
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 20
-text = "买下「？」？\n价格 0 金币　·　买后剩 0 金币"
+text = "买下「？」？\n价格 0 银两　·　买后剩 0 银两"
 horizontal_alignment = 1
 vertical_alignment = 1
 

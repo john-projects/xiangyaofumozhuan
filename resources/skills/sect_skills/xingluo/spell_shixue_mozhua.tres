@@ -8,7 +8,7 @@
 script = ExtResource("1_script")
 id = "shixue_mozhua"
 display_name = "嗜血魔爪"
-description = "物理攻击单体，35% 伤害转气血；打星蚀目标时吸血翻倍。"
+description = "单体物理 1.4 倍物攻；35% 伤害转化为自身气血；目标带星蚀时吸血翻倍（70%）；耗蓝 8。"
 mana_cost = 8.0
 power = 1.400
 crit_bonus = 0.0

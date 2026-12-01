@@ -8,7 +8,7 @@
 script = ExtResource("1_script")
 id = "leiting_wanjun"
 display_name = "雷霆万钧"
-description = "高耗蓝群体雷法，攻击 4 个目标，单目标伤害高于雷动九天。"
+description = "群体雷法，固定 4 目标，每目标 1.6 倍法攻；耗蓝 14，冷却 2。"
 mana_cost = 14.0
 power = 1.600
 crit_bonus = 0.0

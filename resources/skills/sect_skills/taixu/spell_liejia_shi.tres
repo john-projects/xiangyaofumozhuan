@@ -8,7 +8,7 @@
 script = ExtResource("1_script")
 id = "liejia_shi"
 display_name = "破甲式"
-description = "攻击单体并降低其 150 点物防，3 回合。"
+description = "单体 1.2 倍物攻；降低目标 150 物防，持续 3 回合；耗蓝 6。"
 mana_cost = 6.0
 power = 1.200
 crit_bonus = 0.0

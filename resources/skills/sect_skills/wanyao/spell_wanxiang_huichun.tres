@@ -8,7 +8,7 @@
 script = ExtResource("1_script")
 id = "wanxiang_huichun"
 display_name = "万象回春"
-description = "瞬间大幅恢复全体队友气血，并复活所有倒地队友（冷却 5）。"
+description = "全体队友回复大量气血（治疗量 ×2.5），并复活所有倒地队友（30% 气血）；耗蓝 30，冷却 5。"
 mana_cost = 30.0
 power = 0.0
 crit_bonus = 0.0

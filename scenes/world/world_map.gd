@@ -1481,8 +1481,6 @@ func _ui_open() -> bool:
 
 ## 实例化五个 UI 浮层并接好信号（_ready 调一次）。挂 UI(CanvasLayer) 下：不随相机、不参与 y_sort。
 ## 为什么代码接线：这些场景是运行时 instantiate 的，编辑器里连不了信号。
-## ⚠ 实例化顺序 = 绘制顺序：交易窗口必须排在背包**后面**，否则背包的全屏遮罩会把交易窗口压暗。
-##   （确认框另有 z_index = 100 双保险。）
 func _setup_overlays() -> void:
 	_pause_menu = PAUSE_MENU_SCENE.instantiate() as PauseMenu
 	ui_layer.add_child(_pause_menu)

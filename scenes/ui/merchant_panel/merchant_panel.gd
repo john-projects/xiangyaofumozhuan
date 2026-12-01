@@ -7,7 +7,7 @@ const EquipmentSlot := preload("res://scenes/ui/equipment_slot.gd")
 ## 商人面板：把装备（ItemBase / ItemEquipment）摆成方格卖（MapNPC.Action.SELL_WEAPONS 用）。
 ##
 ## 版面：名字居中 → 结果提示 → 6 列方格货架（6×20 = 120 格，一屏 6×10，其余靠滚动）；
-## 没有台词/金币/按键提示/关闭按钮，关交易走 Esc / B，余额看并排的背包那一行。
+## 没有台词/银两/按键提示/关闭按钮，关交易走 Esc / B，余额看并排的背包那一行。
 ## 位置：屏幕最左边（左下角锚点），交易时背包同时开在最右边；尺寸由代码按视口算，视口小就少显示几行。
 ## 本文件不改钱、不改背包：确认后只 emit 信号，校验与扣款在 GameRoot。
 ## ⚠ 根节点铺满全屏必须 mouse_filter = IGNORE，否则会吃掉并排背包的鼠标事件（.tscn 设了，_ready 再兜一次）。
@@ -133,7 +133,7 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_apply_window_geometry)
 
 
-## 按"货架 + 金币 + 已持有"重建方格并显示（副作用：show、收确认框、重建 %Grid、滚动回顶、重算尺寸）。
+## 按"货架 + 银两 + 已持有"重建方格并显示（副作用：show、收确认框、重建 %Grid、滚动回顶、重算尺寸）。
 ## 参数：p_title 名字；items 在卖的东西（顺序即显示顺序）；coins 只用于判买得起；owned 用于"持×n"。
 ## ⚠ 刻意不清空 message_label：买完是先 show_message() 再 deferred 重建，清了就永远看不到提示。
 	# 窗口大小一变，页签会重排，横线缺口也要跟着重算
@@ -298,7 +298,7 @@ func _restore_focus(items: Array[ItemBase]) -> void:
 		scroll.ensure_control_visible(target)
 
 
-## 在面板上显示一句提示（"买下了 XXX（-12 金币）。" / "金币不够…" 等），由 WorldMap 调用。
+## 在面板上显示一句提示（"买下了 XXX（-12 银两）。" / "银两不够…" 等），由 WorldMap 调用。
 
 
 
@@ -350,7 +350,7 @@ func _ask_confirm(item: ItemBase) -> void:
 		buy_requested.emit(item)
 		return
 	var after := Global.coins - item.item_cost
-	confirm_label.text = "买下「%s」？\n价格 %d 金币　·　买后剩 %d 金币" % [
+	confirm_label.text = "买下「%s」？\n价格 %d 银两　·　买后剩 %d 银两" % [
 		item.item_name, item.item_cost, after]
 	_show_confirm(item, false)
 
@@ -365,7 +365,7 @@ func ask_sell(item: ItemBase, price: int) -> void:
 		push_warning("MerchantPanel：场景里找不到 %ConfirmBox —— 本次卖出跳过了确认框")
 		sell_requested.emit(item)
 		return
-	confirm_label.text = "卖出「%s」？\n卖价 %d 金币　·　卖后共 %d 金币" % [
+	confirm_label.text = "卖出「%s」？\n卖价 %d 银两　·　卖后共 %d 银两" % [
 		item.item_name, price, Global.coins + price]
 	_show_confirm(item, true)
 
@@ -448,7 +448,7 @@ func _make_slot(item: ItemBase, coins: int, owned: Array[ItemBase]) -> Button:
 	EquipmentSlot.apply_quality_style(slot, item.item_tier, TAG_HEIGHT + TAG_BOTTOM_INSET)
 
 	var reason := GameRoot.item_can_buy(item, coins, owned)
-	# 价格角标（右下角）。金币不够时仍标红，但现在**不置灰格子** ——
+	# 价格角标（右下角）。银两不够时仍标红，但现在**不置灰格子** ——
 	# 只要看得到就能点开属性卡，真的买不起时再在确认框里提示。
 	slot.add_child(_make_tag(_price_text(item), false, reason.is_empty()))
 
@@ -531,8 +531,8 @@ func _price_text(item: ItemBase) -> String:
 		return "免费"
 	# 万位以上简写，格子只有 84px 宽，五位数字放不下
 	if cost >= 10000:
-		return "%.1f万" % (float(cost) / 10000.0)
-	return "%d 金" % cost
+		return "%.1f万两" % (float(cost) / 10000.0)
+	return "%d 两" % cost
 
 
 # ── 窗口位置与尺寸（最左边，按视口自适应）──

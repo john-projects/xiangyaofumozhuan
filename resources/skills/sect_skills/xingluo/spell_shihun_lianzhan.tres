@@ -8,7 +8,7 @@
 script = ExtResource("1_script")
 id = "shihun_lianzhan"
 display_name = "噬魂连斩"
-description = "单体 2 连；目标带星蚀时追加 1 次带 50% 吸血的魔爪重击。"
+description = "单体 2 连击，每段 1.0 倍物攻；目标带星蚀时追加 1 次 0.8 倍重击，附带 50% 吸血；耗蓝 10，冷却 1。"
 mana_cost = 10.0
 power = 1.000
 crit_bonus = 0.0

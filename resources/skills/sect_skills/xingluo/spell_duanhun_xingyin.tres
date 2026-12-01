@@ -8,7 +8,7 @@
 script = ExtResource("1_script")
 id = "duanhun_xingyin"
 display_name = "断魂星印"
-description = "标记单个敌人 3 回合：受疗减半，且阵亡无法被复活。"
+description = "标记单体 3 回合：受疗减半，且无法被复活；耗蓝 10，冷却 3。"
 mana_cost = 10.0
 power = 0.000
 crit_bonus = 0.0

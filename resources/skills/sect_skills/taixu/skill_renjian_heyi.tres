@@ -9,7 +9,7 @@
 script = ExtResource("1_vstts")
 id = "renjian_heyi"
 display_name = "人剑合一"
-description = "3 回合内提升物攻与暴击，期间剑法无视 15% 防御。"
+description = "自身伤害 +15%，剑法无视 15% 防御，持续 3 回合；耗蓝 5，无冷却。"
 mana_cost = 5.0
 power = 0.0
 crit_bonus = 0.0

@@ -8,7 +8,7 @@
 script = ExtResource("1_script")
 id = "liuyun_bu"
 display_name = "流云步"
-description = "提升自身速度与闪避率 3 回合。"
+description = "自身速度 +30、闪避 +15%，持续 3 回合；耗蓝 8，冷却 2。"
 mana_cost = 8.0
 crit_bonus = 0.0
 target_mode = 2

@@ -8,7 +8,7 @@
 script = ExtResource("1_pg52r")
 id = "xingluo_mozhua"
 display_name = "星罗魔爪"
-description = "对单个目标连续攻击 2 次。"
+description = "单体 2 连击，每段 1.05 倍物攻；耗蓝 5。"
 mana_cost = 5.0
 power = 1.05
 crit_bonus = 0.08

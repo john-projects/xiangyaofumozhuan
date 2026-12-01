@@ -8,7 +8,7 @@
 script = ExtResource("1_script")
 id = "huadu_guiyuan"
 display_name = "化毒归元"
-description = "吸取单个敌人的部分魔法，转化为自身气血。"
+description = "吸取单个敌人 25% 最大魔法，并按 1:1 转化为自身气血；耗蓝 8，冷却 2。"
 mana_cost = 8.0
 power = 0.0
 crit_bonus = 0.0
