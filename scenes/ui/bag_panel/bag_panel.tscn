@@ -164,17 +164,35 @@ layout_mode = 2
 [node name="CoinsLabel" type="Label" parent="Panel/Margin/VBox/InfoRow/SilverValue" unique_id=576603496]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_font_sizes/font_size = 19
+theme_override_font_sizes/font_size = 21
 text = "0"
 vertical_alignment = 1
 
 [node name="GridPadding" type="MarginContainer" parent="Panel/Margin/VBox"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_constants/margin_top = 39
-theme_override_constants/margin_bottom = 39
+theme_override_constants/margin_top = 4
+theme_override_constants/margin_bottom = 29
 
-[node name="Scroll" type="ScrollContainer" parent="Panel/Margin/VBox/GridPadding" unique_id=183942432]
+[node name="GridLayout" type="VBoxContainer" parent="Panel/Margin/VBox/GridPadding"]
+layout_mode = 2
+theme_override_constants/separation = 7
+
+[node name="SortButton" type="Button" parent="Panel/Margin/VBox/GridPadding/GridLayout"]
+unique_name_in_owner = true
+theme_type_variation = &"PaperPrimary"
+custom_minimum_size = Vector2(88, 30)
+layout_mode = 2
+size_flags_horizontal = 8
+theme_override_font_sizes/font_size = 17
+text = "整理"
+tooltip_text = "先按品质和等级从高到低排列，再按装备类型整理"
+
+[node name="GridFrame" type="PanelContainer" parent="Panel/Margin/VBox/GridPadding/GridLayout"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="Scroll" type="ScrollContainer" parent="Panel/Margin/VBox/GridPadding/GridLayout/GridFrame" unique_id=183942432]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 536)
 layout_mode = 2
@@ -183,7 +201,7 @@ size_flags_vertical = 4
 follow_focus = true
 horizontal_scroll_mode = 0
 
-[node name="Grid" type="GridContainer" parent="Panel/Margin/VBox/GridPadding/Scroll" unique_id=1164863150]
+[node name="Grid" type="GridContainer" parent="Panel/Margin/VBox/GridPadding/GridLayout/GridFrame/Scroll" unique_id=1164863150]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_constants/h_separation = 10

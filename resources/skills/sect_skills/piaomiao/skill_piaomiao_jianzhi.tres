@@ -8,7 +8,7 @@
 script = ExtResource("1_oy7tw")
 id = "piaomiao_jianzhi"
 display_name = "缥缈剑指"
-description = "固定伤害；1 级 2 目标，30 级 3 目标，60 级 4 目标；伤害 12 + 1.6×等级；耗蓝 5。"
+description = "固定伤害；伤害 12 + 1.6×等级；耗蓝 5。"
 mana_cost = 5.0
 power = 0.0
 crit_bonus = 0.05

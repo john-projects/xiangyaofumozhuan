@@ -1,4 +1,4 @@
-# battle_unit.gd —— 单个战斗单位：战斗期可变状态 + 自身表现。
+﻿# battle_unit.gd —— 单个战斗单位：战斗期可变状态 + 自身表现。
 # 状态：hp/mp/cooldowns/defending/alive 都在本脚本的普通变量里；UnitStats 是共享资源，只读不改。
 # 表现：攻击位移、施法起手、受击闪烁、选中/目标高亮、血条刷新。
 # 谁先出手、打谁、何时结束全由 Battle 驱动；本脚本没有 AI、不主动调用 Battle（单向依赖）。
@@ -77,11 +77,14 @@ const UNIT_DISPLAY_HEIGHT := 210.0
 const BATTLE_VISUAL_SCALE := UNIT_DISPLAY_HEIGHT / 240.0
 
 # ── 名字配色 ──
-# 我方和怪物（敌方）默认都是绿色；只有"当前被选为攻击目标"的那只才变红（见 set_focused）。
+# 我方和普通怪物默认都是绿色；被选为攻击目标变红（见 set_focused）；
+# 稀有怪（含稀有头领）用淡蓝色 —— 来源是 GameRoot._make_enemy_team() 写在 stats meta 里的 "rarity"。
 ## 常态名字：绿色。
 const NAME_COLOR_NORMAL := Color(0.45, 1.0, 0.55)
 ## 攻击目标名字：红色。
 const NAME_COLOR_TARGETED := Color(1.0, 0.35, 0.35)
+## 稀有怪（稀有 / 稀有头领）名字：淡蓝色。
+const NAME_COLOR_RARE := Color(0.62, 0.86, 1.0)
 ## 我方名字整体上移的像素数（怪物不动）。地图上的姓名版也做了同样的上移。
 ## 现在统一贴着头顶排，不再给我方额外上移（0 = 一视同仁）。
 const NAME_LIFT_PLAYER := 0.0
@@ -1035,13 +1038,26 @@ func set_focused(value: bool) -> void:
 	_refresh_name_color()          # 被选为攻击目标 -> 名字变红
 
 
-## 名字颜色的唯一出口：被选为攻击目标（键盘/鼠标光标停在它身上）时红色，否则绿色。
+## 名字颜色的唯一出口：被选为攻击目标（键盘/鼠标光标停在它身上）时红色；
+## 否则稀有怪（稀有 / 稀有头领）淡蓝色、普通怪绿色。
 ## 顺手补一圈黑描边 —— 立绘不管是深色还是浅色，名字都看得清。
 func _refresh_name_color() -> void:
-	name_label.add_theme_color_override("font_color",
-			NAME_COLOR_TARGETED if (_focused and alive) else NAME_COLOR_NORMAL)
+	var color := NAME_COLOR_NORMAL
+	if _focused and alive:
+		color = NAME_COLOR_TARGETED
+	elif is_rare_unit():
+		color = NAME_COLOR_RARE
+	name_label.add_theme_color_override("font_color", color)
 	name_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
 	name_label.add_theme_constant_override("outline_size", 4)
+
+
+## 是不是稀有怪（稀有 / 稀有头领）。稀有度由 GameRoot._make_enemy_team() 写进 stats 的 meta
+## "rarity"（普通 / 头领 / 稀有 / 稀有头领）；手搓的队伍没有这个 meta，一律按普通算。
+func is_rare_unit() -> bool:
+	if stats == null:
+		return false
+	return String(stats.get_meta("rarity", "")).begins_with("稀有")
 
 
 ## 每帧：头顶箭头正弦浮动 + 脚下光环呼吸（只在有高亮/聚焦时运行）。

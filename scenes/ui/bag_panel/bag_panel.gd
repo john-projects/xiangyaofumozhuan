@@ -20,7 +20,9 @@ signal unequip_requested(slot_type: int)
 ## 展示角色变了（◀/▶）。WorldMap 据此切换并排属性面板；本面板不 emit 反向同步。
 signal character_view_changed(character: UnitStats)
 
-## 关闭请求：当前没有按钮发它，保留给以后的「整理 / 关闭」按钮，WorldMap 已接好。
+signal sort_requested
+
+## 关闭请求：留给以后的关闭按钮，WorldMap 已接好。
 signal close_requested
 
 ## 每行格数。改这里要同步改 .tscn 里 GridContainer 的 columns。
@@ -78,6 +80,7 @@ const WINDOW_PADDING_V := 16.0
 const TITLE_ROW_HEIGHT := 44.0
 const SHORTCUT_HEIGHT := 24.0
 const INFO_ROW_HEIGHT := ValueField.HEIGHT
+const SILVER_TIER_MINIMUMS := [100_000, 1_000_000, 10_000_000, 100_000_000]
 ## VBox 块间距（.tscn 同值）。
 const VBOX_SEPARATION := 8.0
 ## 竖直滚动条预留宽度，免得挤掉最后一列。
@@ -93,6 +96,7 @@ const TOAST_RISE := 150.0
 const UiToast := preload("res://scenes/shared/ui_toast.gd")
 @onready var grid: GridContainer = %Grid
 @onready var grid_padding: MarginContainer = %GridPadding
+@onready var sort_button: Button = %SortButton
 ## 角色区节点可能缺失（场景被旧副本覆盖），缺失就整块跳过。
 @onready var player_view: TextureRect = get_node_or_null(^"%PlayerView") as TextureRect
 @onready var player_fallback: Label = get_node_or_null(^"%PlayerFallback") as Label
@@ -134,6 +138,18 @@ func _ready() -> void:
 	%InfoRow.add_theme_constant_override("separation", ValueField.GAP)
 	_balance_field.style_caption(%SilverCaption, ValueField.SHORT_CAPTION_WIDTH)
 	_balance_field.style_value(%SilverValue, coins_label, HORIZONTAL_ALIGNMENT_LEFT)
+	coins_label.add_theme_font_size_override("font_size", 21)
+	coins_label.add_theme_constant_override("outline_size", 0)
+	var balance_box := %SilverValue as PanelContainer
+	var backdrop := balance_box.get_theme_stylebox("panel").duplicate() as StyleBoxFlat
+	balance_box.add_theme_stylebox_override("panel", backdrop)
+	Paper.bind(balance_box, func():
+		coins_label.add_theme_font_override("font", Paper.THEME.default_font)
+		backdrop.bg_color = Color("#131e25") if Paper.UiSkin.is_ink() else Color("#231915")
+		backdrop.border_color = Paper.tone(Paper.PALE_EDGE))
+	Paper.bind(%GridFrame, _style_grid_frame)
+	sort_button.add_theme_font_override("font", _balance_field.value_font)
+	sort_button.pressed.connect(sort_requested.emit)
 	Paper.add_shortcut($Panel/Margin/VBox, "B", "关闭背包")
 	_ensure_scroll()          # 内部会把"可见行数 / 跟随焦点 / 禁横向滚动"都配好
 	_build_equip_slots()
@@ -181,6 +197,7 @@ func show_bag(items: Array[ItemBase], capacity: int, members: Array[UnitStats] =
 	for index in capacity:
 		var item: ItemBase = items[index] if index < items.size() else null
 		grid.add_child(_make_slot(item))
+	_refresh_sort_button()
 	scroll.scroll_vertical = 0        # 每次打开都回到顶部
 	_apply_window_geometry()
 
@@ -205,7 +222,21 @@ func show_character(character: UnitStats) -> void:
 
 ## 只刷新银两（比重建 120 格省）。参数 -1 表示读 Global.coins。
 func refresh_coins(coins := -1) -> void:
-	coins_label.text = str(Global.coins if coins < 0 else coins)
+	var amount: int = Global.coins if coins < 0 else coins
+	var text := str(amount)
+	var first_digit := 1 if amount < 0 else 0
+	for index in range(text.length() - 3, first_digit, -3):
+		text = text.insert(index, ",")
+	coins_label.text = text
+	var tier := 0
+	for minimum in SILVER_TIER_MINIMUMS:
+		if amount < minimum:
+			break
+		tier += 1
+	var color := ItemBase.tier_color(tier)
+	if tier == Global.UpgradeTier.RARE or tier == Global.UpgradeTier.EPIC:
+		color = color.lightened(0.19)
+	coins_label.add_theme_color_override("font_color", color)
 
 
 ## 开关背包格子与已穿装备栏的键盘焦点。交易确认框弹出时关掉（模态只留确定 / 取消），平时开着。
@@ -219,6 +250,11 @@ func set_slot_focus_enabled(enabled: bool) -> void:
 	for button in [prev_button, next_button]:
 		if button != null and not button.disabled:
 			button.focus_mode = mode
+	_refresh_sort_button()
+
+
+func _refresh_sort_button() -> void:
+	sort_button.disabled = not _slot_focus_enabled or _slots.size() < 2
 
 
 ## 在信息行显示一句提示（留给卖出 / 合成）。
@@ -234,6 +270,8 @@ func focus_ring() -> Array[Control]:
 	for button in [prev_button, next_button]:
 		if button != null and not button.disabled:
 			out.append(button)
+	if not sort_button.disabled:
+		out.append(sort_button)
 	return out
 
 
@@ -598,9 +636,9 @@ func _apply_window_geometry() -> void:
 		return
 	var view := get_viewport_rect().size
 	# ① 先决定背包能显示几行：除了滚动区，其它部分（标题/角色区/信息行/边距）是固定高度
-	var grid_insets := grid_padding.get_theme_constant("margin_top") + grid_padding.get_theme_constant("margin_bottom")
+	var grid_chrome := grid_padding.get_combined_minimum_size().y - scroll.get_combined_minimum_size().y
 	var fixed := TITLE_ROW_HEIGHT + PLAYER_ROW_HEIGHT + INFO_ROW_HEIGHT \
-			+ SHORTCUT_HEIGHT + grid_insets + VBOX_SEPARATION * 4.0 + WINDOW_PADDING_V * 2.0 + WINDOW_MARGIN * 2.0
+			+ SHORTCUT_HEIGHT + grid_chrome + VBOX_SEPARATION * 4.0 + WINDOW_PADDING_V * 2.0 + WINDOW_MARGIN * 2.0
 	var row_height := SLOT_SIZE + GRID_SEPARATION
 	var rows_budget := int(floor((view.y - fixed + GRID_SEPARATION) / row_height))
 	var rows := clampi(rows_budget, 1, VISIBLE_ROWS)
@@ -627,6 +665,18 @@ func _apply_window_geometry() -> void:
 	# ④ 背包方格比窗口窄时居中（角色区那一行通常在宽度上更宽，所以格子别贴左边）
 	if scroll.size_flags_horizontal != Control.SIZE_SHRINK_CENTER:
 		scroll.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+
+
+func _style_grid_frame() -> void:
+	var border := EquipmentSlot.style(Paper.EDGE, Color.TRANSPARENT)
+	border.draw_center = false
+	border.content_margin_left = 0.0
+	border.content_margin_right = 0.0
+	border.content_margin_top = 4.0
+	border.content_margin_bottom = 4.0
+	border.expand_margin_left = 4.0
+	border.expand_margin_right = 4.0
+	%GridFrame.add_theme_stylebox_override("panel", border)
 
 
 # ── 格子 ──
@@ -725,6 +775,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	# 焦点在形象框上：交互键 = 打开选择器
 	if player_frame != null and player_frame.has_focus() and Global.is_interact_event(event):
 		_open_picker()
+		get_viewport().set_input_as_handled()
+		return
+	if sort_button.has_focus() and not sort_button.disabled and Global.is_interact_event(event):
+		sort_requested.emit()
 		get_viewport().set_input_as_handled()
 		return
 	Global.grid_nav(event, self)

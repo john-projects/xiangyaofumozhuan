@@ -12,7 +12,9 @@ const SKILL_SLOT_SIZE := 68.0 # 和背包物品格同尺寸。
 const SKILL_FOCUS_BORDER_WIDTH := EquipmentSlot.QUALITY_BORDER_WIDTH + 1
 const SKILL_ICON_INSET := SKILL_FOCUS_BORDER_WIDTH + 1.0
 const SKILL_VALUE_COLOR := "#f6d479"
-const SKILL_MANA_COLOR := "#9cddfc"
+const SKILL_MANA_COLOR := "#53d8ff"
+const SKILL_COOLDOWN_COLOR := "#ffd05b"
+const SKILL_METADATA_CLAUSE := r"(?:耗蓝\h*[0-9]+(?:\.[0-9]+)?(?:\h*点(?:魔法)?)?|消耗\h*[0-9]+(?:\.[0-9]+)?\h*点魔法|冷却\h*[0-9]+(?:\h*回合)?|无冷却)"
 const PANEL_PADDING := 32.0
 const PANEL_WIDTH_MAIN := 168.0
 
@@ -52,6 +54,10 @@ var _unit: BattleUnit
 var _detail_button: Button
 var _cooldown_counter_font := FontVariation.new()
 var _skill_numbers := RegEx.create_from_string(r"[+−-]?[0-9]+(?:\.[0-9]+)?(?:[ \t]*[%％])?")
+var _duplicate_skill_metadata := RegEx.create_from_string(
+	r"(?:^|[，,；;。.\n])\h*" + SKILL_METADATA_CLAUSE + r"\h*(?=$|[，,；;。.\n])"
+	+ r"|\h*[（(]\h*" + SKILL_METADATA_CLAUSE
+	+ r"(?:\h*[，,；;]\h*" + SKILL_METADATA_CLAUSE + r")*\h*[）)]")
 
 # ── 跨回合记忆：上回合玩家选了什么 ──
 ## 上回合选中的一级指令（默认攻击）。
@@ -436,12 +442,12 @@ func _show_skill_detail(button: Button) -> void:
 	_detail_button = button
 	var skill := button.get_meta("skill") as SkillData
 	var details: Array[String] = [
-		"[color=#acbfd0]【消耗】[/color][b][color=%s]%s[/color][/b] 点魔法"
+		"[b][color=%s]【消耗】%s 点魔法[/color][/b]"
 			% [SKILL_MANA_COLOR, Global.format_stat(skill.mana_cost)],
 	]
 	if skill.cooldown > 0:
-		details.append("[color=#acbfd0]【冷却】[/color][b][color=%s]%d[/color][/b] 回合"
-			% [SKILL_VALUE_COLOR, skill.cooldown])
+		details.append("[b][color=%s]【冷却】%d 回合[/color][/b]"
+			% [SKILL_COOLDOWN_COLOR, skill.cooldown])
 	var status := ""
 	var cooldown_left := _unit.cooldown_left(skill)
 	if _unit.has_status("silence"):
@@ -452,7 +458,17 @@ func _show_skill_detail(button: Button) -> void:
 		status = "魔法不足"
 	if not status.is_empty():
 		details.append("[color=#f3a596]%s[/color]" % status)
-	var description := skill.description.replace("[", "[lb]")
+	# 顶部已用技能实际数值展示耗蓝与冷却，正文保留持续回合和冷却返还等效果。
+	var description := _duplicate_skill_metadata.sub(skill.description, "", true)
+	description = description.strip_edges().lstrip("，,；;。.").strip_edges().replace("[", "[lb]")
+	var spell := Global.sect_spell_def(skill.sect_id, skill.sect_skill_key if not skill.sect_skill_key.is_empty() else skill.id)
+	if (spell.get("targets", []) as Array).size() > 1:
+		var target_text := "当前攻击 %d 个目标。" % skill.max_targets
+		if skill.target_mode == SkillData.TargetMode.ALLY_SINGLE:
+			target_text = "当前可作用于 %d 个队友。" % skill.max_targets
+		elif skill.target_mode == SkillData.TargetMode.ENEMY_ALL:
+			target_text = "当前攻击全体敌人。"
+		description = target_text + ("\n" + description if not description.is_empty() else "")
 	description = _skill_numbers.sub(description, "[b][color=%s]$0[/color][/b]" % SKILL_VALUE_COLOR, true)
 	_skill_detail.show_details(skill.display_name, "\n".join(details),
 		description, null, Color.WHITE, true)

@@ -1178,6 +1178,52 @@ func _on_party_lead_requested(stats: UnitStats) -> void:
 
 ## 背包格数（BagPanel 一行 8 格、一屏 7 行共 56 格，其余滚动）；满 120 件买不进。
 const BAG_SLOTS := 120
+## 武器类型资源编号按剑、刀、枪、扇、杖、爪排列。
+const BAG_WEAPON_ORDER := [1, 2, 4, 3, 5, 6]
+const BAG_ARMOR_ORDER := [
+	ItemBase.EquipType.HELMET, ItemBase.EquipType.ARMOR, ItemBase.EquipType.BELT,
+	ItemBase.EquipType.BOOTS, ItemBase.EquipType.NECKLACE, ItemBase.EquipType.RING,
+	ItemBase.EquipType.EARRING,
+]
+
+
+## 先按品质、等级降序，再按装备类型排。同品质、等级、类型的物品保持相对顺序。
+static func sort_bag(items: Array[ItemBase]) -> void:
+	var positions := range(items.size())
+	positions.sort_custom(func(first_index: int, second_index: int) -> bool:
+		var first := items[first_index]
+		var second := items[second_index]
+		if first == null or second == null:
+			return first != null
+		if first.item_tier != second.item_tier:
+			return first.item_tier > second.item_tier
+		var first_equipment := first as ItemEquipment
+		var second_equipment := second as ItemEquipment
+		var first_level := first_equipment.req_level if first_equipment != null else 0
+		var second_level := second_equipment.req_level if second_equipment != null else 0
+		if first_level != second_level:
+			return first_level > second_level
+		var first_type := _bag_type_rank(first)
+		var second_type := _bag_type_rank(second)
+		if first_type != second_type:
+			return first_type < second_type
+		return first_index < second_index)
+	var sorted: Array[ItemBase] = []
+	for index in positions:
+		sorted.append(items[index])
+	items.assign(sorted)
+
+
+static func _bag_type_rank(item: ItemBase) -> int:
+	var slot_type := item.get_equip_type()
+	if slot_type == ItemBase.EquipType.WEAPON and item is ItemEquipment:
+		var weapon_rank := BAG_WEAPON_ORDER.find(item.weapon_type)
+		if weapon_rank >= 0:
+			return weapon_rank
+	var armor_rank := BAG_ARMOR_ORDER.find(slot_type)
+	if armor_rank >= 0:
+		return BAG_WEAPON_ORDER.size() + armor_rank
+	return BAG_WEAPON_ORDER.size() + BAG_ARMOR_ORDER.size()
 
 
 ## 背包内同名道具数量（引用 → resource_path → item_name，与 party_has 一致）。
@@ -1965,6 +2011,7 @@ static func _apply_one_passive(copy: UnitStats, skill: Dictionary, level: int) -
 ## 按当前地图难度生成敌方队伍；池子为空返回空数组（调用方中止）。
 ## 池：MapData.enemy_pool 非空则用，否则 enemy_pool；数量 = clampi(上阵人数 ±1, 1, 5)。
 ## 种类**随机抽取且允许重复**（同一只可能连出好几场），坑位由 _spawn_team() 打乱。
+## 稀有**每场只出一次**（随机坑位）；头领每个坑位各掷一次 —— 两者叠加就是稀有头领。
 ## ⚠ scale 用原始 base 值乘（不累乘，避免循环抽到同一只时复利）；maxf(1.0,…) 兜底防 0/负血。
 func _make_enemy_team() -> Array[UnitStats]:
 	var out: Array[UnitStats] = []
@@ -1993,12 +2040,17 @@ func _make_enemy_team() -> Array[UnitStats]:
 	var count := clampi(deployed_count(deployed) + randi_range(0, 1), 1, MAX_ENEMY_COUNT)
 	var scale: float = 1.0 + (difficulty - 1) * enemy_scale_per_map
 
+	# 稀有：**每场只掷一次**骰子。以前是每个坑位各掷 rare_chance，5 人队 5 个坑位 →
+	# 1-0.95^5 ≈ 22.6% 的战斗都有稀有怪（上阵人越多越容易遇到，很反直觉）。
+	# 命中后**随机挑一个坑位**变稀有 —— 不会固定站某一格（敌方站位本来也会被 _spawn_team() 打乱）。
+	var rare_index := -1
+	if not rare_pool.is_empty() and randf() < rare_chance:
+		rare_index = randi() % maxi(1, count)
+
 	for i in count:
-		# 每只怪**独立**掷两件事：
-		#   ① 5% 变成稀有怪（从该图稀有池里抽，比如八爪鱼）；
-		#   ② 15% 变成头领（名字后加「头领」，比如虾精头领、蟹怪头领）。
-		# 两个都中 = 稀有头领（八爪鱼头领）。一场里可能有多只头领，也可能一只都没有。
-		var is_rare := not rare_pool.is_empty() and randf() < rare_chance
+		# 每个坑位仍独立掷头领（15%，名字后加「头领」，比如虾精头领、蟹怪头领）。
+		# 稀有**不在这里掷**：整场只有 rare_index 那一个是稀有；稀有 + 头领 = 稀有头领（八爪鱼头领）。
+		var is_rare := i == rare_index
 		var is_leader := randf() < leader_chance
 		# **随机抽、允许重复**：池子比敌人数量多时，排在后面的也能登场。
 		var base: UnitStats

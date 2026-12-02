@@ -1510,6 +1510,7 @@ func _setup_overlays() -> void:
 	_bag_panel.close_requested.connect(_close_bag)
 	# 点背包格子 = "这个格子被点了"：交易界面开着就是卖，否则就是穿（见 _on_bag_item_activated）
 	_bag_panel.item_activated.connect(_on_bag_item_activated)
+	_bag_panel.sort_requested.connect(_on_bag_sort_requested)
 	# 点已穿上的装备栏 = 脱下来放回背包
 	_bag_panel.unequip_requested.connect(_on_bag_unequip_requested)
 	# 背包换了"看谁" → 并排的属性面板跟着切（反之亦然，见 _on_stats_character_view_changed）
@@ -1664,6 +1665,17 @@ func _on_stats_skill_panel_changed() -> void:
 ## 按当前背包内容重建方格（打开时调；买卖/合成成功后也可以再调）。
 func _rebuild_bag() -> void:
 	_bag_panel.show_bag(Global.equipped_weapons, GameRoot.BAG_SLOTS, _party)
+
+
+func _on_bag_sort_requested() -> void:
+	if not _bag_open or (_shop_open and _merchant_panel.is_confirm_open()):
+		return
+	GameRoot.sort_bag(Global.equipped_weapons)
+	TooltipManager.hide_tip()
+	_rebuild_bag()
+	if not _shop_open:
+		_set_focus_ring(_combined_ring(), false)
+	SoundManager.play_sound(SoundManager.Sound.UI)
 
 
 ## Esc：打开操作菜单。按本图 battle_enabled 决定「进入战斗」是否置灰，并禁用地图上两个常驻按钮的焦点。
