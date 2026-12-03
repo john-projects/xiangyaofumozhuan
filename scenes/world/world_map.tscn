@@ -165,7 +165,7 @@ anchor_left = 1.0
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = -409.0
+offset_left = -539.0
 offset_top = -85.0
 offset_right = -22.0
 offset_bottom = -23.0
@@ -175,3 +175,17 @@ mouse_filter = 2
 theme = ExtResource("99_paper")
 theme_override_constants/separation = 3
 script = ExtResource("3_shortcuts")
+
+[node name="QuestTracker" type="Label" parent="UI"]
+unique_name_in_owner = true
+visible = false
+offset_left = 16.0
+offset_top = 124.0
+offset_right = 364.0
+offset_bottom = 160.0
+mouse_filter = 2
+theme = ExtResource("99_paper")
+theme_type_variation = &"PaperMapName"
+theme_override_font_sizes/font_size = 18
+text_overrun_behavior = 3
+vertical_alignment = 1

@@ -10,7 +10,6 @@ const Paper := preload("res://styles/paper_ui.gd")
 const SectVisuals := preload("res://scenes/effects/sect/sect_visuals.gd")
 const EquipmentSlot := preload("res://scenes/ui/equipment_slot.gd")
 const PAGE_TITLES := ["师门技能", "修炼技能", "其他技能"]
-const TAB_SURFACE_DEPTH := 16.0
 const CHOICE_FONT_SIZE := 22
 const CHOICE_ICON_SIZE := Vector2(42, 42)
 
@@ -82,70 +81,12 @@ func _layout_tabs() -> void:
 
 
 func _style_docked_tabs() -> void:
-	# 页签底色跟随已显示的页面，按住鼠标时保持当前轮廓。
-	var active := StyleBoxEmpty.new()
-	var normal := Paper.THEME.get_stylebox(&"normal", &"Button")
-	for side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
-		active.set_content_margin(side, normal.get_margin(side))
-	var focus := StyleBoxEmpty.new()
-	for state in [&"normal", &"hover"]:
-		var style := Paper.THEME.get_stylebox(state, &"Button").duplicate() as StyleBoxFlat
-		style.expand_margin_left = -3.0
-		style.expand_margin_right = _frame_left_inset()
-		style.corner_radius_top_right = 0
-		style.corner_radius_bottom_right = 0
-		style.border_width_right = 0
-		for i in _tabs.size():
-			_tabs[i].add_theme_stylebox_override(state, active if i == _page else style)
-
-	for tab in _tabs:
-		var pressed := tab.get_theme_stylebox(&"hover")
-		tab.add_theme_stylebox_override("pressed", pressed)
-		tab.add_theme_stylebox_override("hover_pressed", pressed)
-		tab.add_theme_stylebox_override("focus", focus)
-		tab.add_theme_color_override("font_focus_color", Paper.tone(Paper.VERMILION))
-		tab.add_theme_color_override("font_pressed_color", Paper.tone(Paper.INK))
-		tab.add_theme_color_override("font_hover_pressed_color", Paper.tone(Paper.INK))
+	Paper.style_docked_tabs(_tabs, _tabs[_page])
 	_tab_surface.queue_redraw()
 
 
-func _frame_left_inset() -> float:
-	return 1.0 if Paper.UiSkin.is_ink() else 5.0
-
-
 func _draw_active_tab() -> void:
-	var frame_style := _frame.get_theme_stylebox(&"panel") as StyleBoxTexture
-	var texture := frame_style.texture
-	var texture_size := texture.get_size()
-	var tab := _tabs[_page].get_rect()
-	tab.position += _tab_rail.position
-	var left := tab.position.x
-	var top := tab.position.y
-	var bottom := tab.end.y
-	var right := _frame.position.x + TAB_SURFACE_DEPTH
-	var points := PackedVector2Array([
-		Vector2(right, top), Vector2(left + 7.0, top), Vector2(left + 3.0, top + 1.0),
-		Vector2(left + 1.0, top + 3.0), Vector2(left, top + 7.0),
-		Vector2(left, bottom - 7.0), Vector2(left + 1.0, bottom - 3.0),
-		Vector2(left + 3.0, bottom - 1.0), Vector2(left + 7.0, bottom), Vector2(right, bottom),
-	])
-
-	# 取面板九宫格的中段贴图，铺过选中页签处原有的纵向边线。
-	var top_margin := frame_style.texture_margin_top
-	var vertical_margins := top_margin + frame_style.texture_margin_bottom
-	var texture_scale_y := (texture_size.y - vertical_margins) / maxf(1.0, _frame.size.y - vertical_margins)
-	var uvs := PackedVector2Array()
-	for point in points:
-		var sample_x := TAB_SURFACE_DEPTH + (right - point.x) * 0.35
-		var sample_y := top_margin + (point.y - _frame.position.y - top_margin) * texture_scale_y
-		uvs.append(Vector2(sample_x, sample_y) / texture_size)
-	_tab_surface.draw_polygon(points, PackedColorArray([Color.WHITE]), uvs, texture)
-
-	var frame_edge := _frame.position.x + _frame_left_inset()
-	points[0].x = frame_edge
-	points[points.size() - 1].x = frame_edge
-	var border := Color("#8ea4af") if Paper.UiSkin.is_ink() else Color("#795939")
-	_tab_surface.draw_polyline(points, border, 1.5, true)
+	Paper.draw_docked_tab(_tab_surface, _frame, _tabs[_page])
 
 
 func open_for(character: UnitStats, grab_focus := true) -> void:

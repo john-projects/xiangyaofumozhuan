@@ -5,13 +5,17 @@ signal shortcut_pressed(action: StringName)
 const Paper := preload("res://styles/paper_ui.gd")
 const ICON_CELL := 96
 const ICON_SIZE := 58
+const ATTRIBUTES_ICON := preload("res://assets/ui/map_shortcut_attributes.png")
+const SKILLS_ICON := preload("res://assets/ui/map_shortcut_skills.png")
 const SHORTCUTS := [
-	[&"bag", "背包", "打开背包（B）"],
-	[&"stats", "属性", "打开角色属性（C）"],
-	[&"party", "团队", "管理团队"],
-	[&"auto_cast", "自动", "设置自动施法"],
-	[&"skin", "皮肤", "切换界面皮肤"],
-	[&"system", "系统", "打开系统菜单（Esc）"],
+	[&"bag", "背包", "打开背包（B）", 0],
+	[&"stats", "角色属性", "打开角色属性（C）", ATTRIBUTES_ICON],
+	[&"skills", "技能", "打开技能面板", SKILLS_ICON],
+	[&"quests", "任务", "打开任务面板", 1],
+	[&"party", "队伍", "打开队伍列表", 2],
+	[&"auto_cast", "自动", "设置自动施法", 3],
+	[&"skin", "皮肤", "切换界面皮肤", 4],
+	[&"system", "系统", "打开系统菜单（Esc）", 5],
 ]
 
 var _rail := StyleBoxFlat.new()
@@ -22,8 +26,7 @@ func _ready() -> void:
 	var atlas := load("res://assets/ui/map_shortcuts_color.png") as Texture2D
 	var hover := _plate(Color(0.08, 0.12, 0.10, 0.88), Color("#b8a16d"))
 	var pressed := _plate(Color(0.03, 0.06, 0.05, 0.96), Color("#8b764c"))
-	for index in SHORTCUTS.size():
-		var entry: Array = SHORTCUTS[index]
+	for entry in SHORTCUTS:
 		var button := Button.new()
 		button.name = entry[0]
 		button.accessibility_name = entry[1]
@@ -33,7 +36,7 @@ func _ready() -> void:
 		button.focus_mode = Control.FOCUS_NONE
 		button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		button.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-		button.icon = _tile(atlas, index)
+		button.icon = entry[3] if entry[3] is Texture2D else _tile(atlas, entry[3])
 		button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		button.expand_icon = true
 		button.add_theme_constant_override("icon_max_width", ICON_SIZE)

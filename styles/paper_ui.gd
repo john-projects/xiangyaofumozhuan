@@ -9,6 +9,7 @@ const PAPER := Color("#dac19b")
 const INSET := Color("#c4a880")
 const EDGE := Color("#b4976b")
 const PALE_EDGE := Color("#ad9069")
+const TAB_SURFACE_DEPTH := 16.0
 const THEME := UiSkin.THEME
 const PORTRAIT_WASH := preload("res://assets/ui/paper_portrait.png")
 const INK_TONES := {
@@ -157,3 +158,88 @@ static func add_portrait_wash(frame: Control) -> void:
 	wash.offset_top = 3
 	wash.offset_right = -3
 	wash.offset_bottom = -3
+
+
+static func style_docked_tabs(buttons: Array[Button], selected: Button, dock_side := SIDE_LEFT, seam_inset := -1.0) -> void:
+	# 页签底色跟随已显示的页面，按住鼠标时保持当前轮廓。
+	var active := StyleBoxEmpty.new()
+	var normal := THEME.get_stylebox(&"normal", &"Button")
+	for side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
+		active.set_content_margin(side, normal.get_margin(side))
+	var above := dock_side == SIDE_TOP
+	if above:
+		active.content_margin_left = 4.0
+		active.content_margin_right = 4.0
+	var focus := StyleBoxEmpty.new()
+	var inset := _docked_frame_inset() if seam_inset < 0.0 else seam_inset
+	for state in [&"normal", &"hover"]:
+		var style := THEME.get_stylebox(state, &"Button").duplicate() as StyleBoxFlat
+		style.corner_radius_bottom_right = 0
+		if above:
+			style.expand_margin_top = -3.0
+			style.expand_margin_bottom = inset
+			style.corner_radius_bottom_left = 0
+			style.border_width_bottom = 0
+			style.content_margin_left = active.content_margin_left
+			style.content_margin_right = active.content_margin_right
+		else:
+			style.expand_margin_left = -3.0
+			style.expand_margin_right = inset
+			style.corner_radius_top_right = 0
+			style.border_width_right = 0
+		for tab in buttons:
+			tab.add_theme_stylebox_override(state, active if tab == selected else style)
+
+	for tab in buttons:
+		var pressed := tab.get_theme_stylebox(&"hover")
+		tab.add_theme_stylebox_override("pressed", pressed)
+		tab.add_theme_stylebox_override("hover_pressed", pressed)
+		tab.add_theme_stylebox_override("focus", focus)
+		tab.add_theme_color_override("font_focus_color", tone(VERMILION))
+		tab.add_theme_color_override("font_pressed_color", tone(INK))
+		tab.add_theme_color_override("font_hover_pressed_color", tone(INK))
+
+
+static func _docked_frame_inset() -> float:
+	return 1.0 if UiSkin.is_ink() else 5.0
+
+
+static func draw_docked_tab(surface: Node2D, frame: Panel, selected: Button, dock_side := SIDE_LEFT) -> void:
+	var frame_style := frame.get_theme_stylebox(&"panel") as StyleBoxTexture
+	var texture := frame_style.texture
+	var texture_size := texture.get_size()
+	var to_surface := surface.get_global_transform().affine_inverse()
+	# 顶部页签交换两个坐标轴，沿用左侧页签的轮廓和贴图采样。
+	var above := dock_side == SIDE_TOP
+	var axes := Transform2D(Vector2.DOWN, Vector2.RIGHT, Vector2.ZERO) if above else Transform2D.IDENTITY
+	var frame_origin := axes * (to_surface * frame.global_position)
+	var tab := Rect2(axes * (to_surface * selected.global_position), axes * selected.size)
+	var left := tab.position.x
+	var top := tab.position.y
+	var bottom := tab.end.y
+	var right := frame_origin.x + TAB_SURFACE_DEPTH
+	var points := PackedVector2Array([
+		Vector2(right, top), Vector2(left + 7.0, top), Vector2(left + 3.0, top + 1.0),
+		Vector2(left + 1.0, top + 3.0), Vector2(left, top + 7.0),
+		Vector2(left, bottom - 7.0), Vector2(left + 1.0, bottom - 3.0),
+		Vector2(left + 3.0, bottom - 1.0), Vector2(left + 7.0, bottom), Vector2(right, bottom),
+	])
+
+	# 取面板九宫格的中段贴图，铺过选中页签处原有的边线。
+	var start_margin := frame_style.get_texture_margin(SIDE_LEFT if above else SIDE_TOP)
+	var edge_margins := start_margin + frame_style.get_texture_margin(SIDE_RIGHT if above else SIDE_BOTTOM)
+	var texture_span := (axes * texture_size).y - edge_margins
+	var frame_span := (axes * frame.size).y - edge_margins
+	var texture_scale_y := texture_span / maxf(1.0, frame_span)
+	var uvs := PackedVector2Array()
+	for point in points:
+		var sample_x := TAB_SURFACE_DEPTH + (right - point.x) * 0.35
+		var sample_y := start_margin + (point.y - frame_origin.y - start_margin) * texture_scale_y
+		uvs.append((axes * Vector2(sample_x, sample_y)) / texture_size)
+	surface.draw_polygon(axes * points, PackedColorArray([Color.WHITE]), uvs, texture)
+
+	var frame_edge := frame_origin.x + _docked_frame_inset()
+	points[0].x = frame_edge
+	points[points.size() - 1].x = frame_edge
+	var border := Color("#8ea4af") if UiSkin.is_ink() else Color("#795939")
+	surface.draw_polyline(axes * points, border, 1.5, true)

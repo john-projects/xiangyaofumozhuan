@@ -391,9 +391,11 @@ static func apply_attr_deltas(character: UnitStats, deltas: Array) -> String:
 	return ""
 
 
-## 五大基础属性 → 派生属性（面板/战斗的唯一口径）。
-## 规则：**完全由基础属性算出来**（Σ 点数 × 种族系数），不再读 .tres 里的旧基础值；
-##   等级的影响通过"每级五项各 +1"体现，门派被动在 _apply_sect_passives 里叠加。
+## 五大基础属性 → 派生属性（面板/队伍/战斗的**唯一口径**）。
+## 规则：① 基础属性 × 种族系数 → ② 表外补充 → ③④ 装备平坦值 → ⑤ 装备百分比
+##       → ⑥ **门派被动**（按各被动等级叠）→ 气血下限。
+##   等级的影响通过"每级五项各 +1"体现。
+## ⚠ 门派被动**只在这里叠一次**：战斗副本 `_make_player_team()` 直接抄这份结果，别再叠第二遍。
 ## ⚠ 纯函数：只读 Global 与 character，不写状态。
 static func derived_stats(character: UnitStats) -> Dictionary:
 	var out := {
@@ -448,6 +450,9 @@ static func derived_stats(character: UnitStats) -> Dictionary:
 	out["speed"] = float(out["speed"]) * (1.0 + float(eq["speed_pct"]) / 100.0)
 	out["damage"] = float(out["damage"]) * (1.0 + float(eq["physical_pct"]) / 100.0)
 	out["spell_damage"] = float(out["spell_damage"]) * (1.0 + float(eq["spell_pct"]) / 100.0)
+	# ⑥ 门派被动（御剑诀 +物攻、剑心通明 +暴击率 …）：按各自等级叠，和战斗完全同一份。
+	#    以前只在 _make_player_team() 里给战斗副本叠，属性面板读不到 → 面板显示的比实战低。
+	_apply_sect_passives_to_stats(out, character)
 	# 气血至少 1，避免"属性全 0"时开局被判死
 	out["hp"] = maxf(1.0, float(out["hp"]))
 	return out
@@ -626,6 +631,8 @@ func _begin_new_run() -> void:
 		return
 	# 开新局先清消息栏（必须在 _apply_debug_loadout 之前，否则会把开局消息一起清掉）
 	Global.clear_log()
+	Global.custom_tasks.clear()
+	Global.tracked_task_index = -1
 	# 用 clear()+append() 而非重新赋值：数组按引用交给 WorldMap（见 party 字段）。
 	party.clear()
 	party.append(Global.main_player_selected)
@@ -1820,8 +1827,7 @@ func _make_player_team(use_auto_cast := false) -> Array[UnitStats]:
 		copy.crit_damage_resist = float(d["crit_damage_resist"])
 		copy.seal_resist = float(d["seal_resist"])
 		copy.block_value = float(d["block_value"])
-		# 门派被动（太虚剑典 +伤害、剑心通明 +暴击 …）按门派技能等级叠上去
-		_apply_sect_passives(copy, stats)
+		# 门派被动已经算在 derived_stats() 里了（见那里的第 ⑥ 步），这里**不能再叠一遍**，否则翻倍。
 		# 门派**主动**技能：按角色当前等级烤一份副本塞进战斗副本的 skills（材料在 resources/skills/sect_skills/）
 		copy.skills = player_skills(stats)
 		if use_auto_cast:
@@ -1956,56 +1962,59 @@ static func attach_enemy_sect_skills(copy: UnitStats, sect_id: String, level: in
 	copy.skills = merged
 
 
-## 把门派被动按各自等级叠到战斗副本（damage/health/crit_rate/speed/defense/spell_damage/healing/seal_hit）。
-static func _apply_sect_passives(copy: UnitStats, source: UnitStats) -> void:
-	var sect_id := sect_of(source)
+## 把门派被动按各自等级叠进**派生属性字典**（out = derived_stats() 的中间结果）。
+## 6 门结构（太虚剑宗）：每门本身就是一条被动（stat/per_level）；旧结构：passives 数组。
+## 没入门派 / 该技能等级 0 的跳过。
+static func _apply_sect_passives_to_stats(out: Dictionary, character: UnitStats) -> void:
+	var sect_id := sect_of(character)
 	if sect_id.is_empty():
 		return
 	# 6 门结构：每门一条被动。
 	if Global.sect_uses_gates(sect_id):
 		for gate in Global.sect_gates(sect_id):
-			var level := sect_skill_level(source, String(gate["id"]))
+			var level := sect_skill_level(character, String(gate["id"]))
 			if level > 0:
-				_apply_one_passive(copy, gate, level)
+				_apply_one_passive_to_stats(out, gate, level)
 		return
 	for skill in Global.sect_passives(sect_id):
-		var level := sect_skill_level(source, String(skill["id"]))
+		var level := sect_skill_level(character, String(skill["id"]))
 		if level > 0:
-			_apply_one_passive(copy, skill, level)
+			_apply_one_passive_to_stats(out, skill, level)
 
 
-## 把一条被动（stat / per_level）按等级叠到副本；旧被动和门被动共用。
-static func _apply_one_passive(copy: UnitStats, skill: Dictionary, level: int) -> void:
+## 把一条被动（stat / per_level）按等级叠进修好的派生值；旧被动和 6 门被动共用。
+## ⚠ 键名是 derived_stats() 的字典键（气血是 "hp"，不是 UnitStats 的 health）。
+static func _apply_one_passive_to_stats(out: Dictionary, skill: Dictionary, level: int) -> void:
 	var amount := float(skill.get("per_level", 0.0)) * level
 	match String(skill.get("stat", "")):
 		"damage_pct":
-			copy.damage *= 1.0 + amount / 100.0
+			out["damage"] = float(out["damage"]) * (1.0 + amount / 100.0)
 		"hp_pct":
-			copy.health *= 1.0 + amount / 100.0
+			out["hp"] = float(out["hp"]) * (1.0 + amount / 100.0)
 		"damage":
-			copy.damage += amount
+			out["damage"] = float(out["damage"]) + amount
 		"health":
-			copy.health += amount
+			out["hp"] = float(out["hp"]) + amount
 		"mana":
-			copy.mana += amount
+			out["mana"] = float(out["mana"]) + amount
 		"defense":
-			copy.defense += amount
+			out["defense"] = float(out["defense"]) + amount
 		"spell_defense":
-			copy.spell_defense += amount
+			out["spell_defense"] = float(out["spell_defense"]) + amount
 		"speed":
-			copy.speed += amount
+			out["speed"] = float(out["speed"]) + amount
 		"crit_rate":
-			copy.crit_rate += amount
+			out["crit_rate"] = float(out["crit_rate"]) + amount
 		"crit_damage_bonus":
-			copy.crit_damage_bonus += amount
+			out["crit_damage_bonus"] = float(out["crit_damage_bonus"]) + amount
 		"spell_damage":
-			copy.spell_damage += amount
+			out["spell_damage"] = float(out["spell_damage"]) + amount
 		"healing":
-			copy.healing += amount
+			out["healing"] = float(out["healing"]) + amount
 		"healing_pct":
-			copy.healing *= 1.0 + amount / 100.0
+			out["healing"] = float(out["healing"]) * (1.0 + amount / 100.0)
 		"seal_hit":
-			copy.seal_hit += amount
+			out["seal_hit"] = float(out["seal_hit"]) + amount
 
 
 ## 按当前地图难度生成敌方队伍；池子为空返回空数组（调用方中止）。

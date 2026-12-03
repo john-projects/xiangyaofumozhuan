@@ -1,4 +1,4 @@
-## Global —— 全局状态与全局资源表（autoload 单例，project.godot 里以脚本形式注册）。
+﻿## Global —— 全局状态与全局资源表（autoload 单例，project.godot 里以脚本形式注册）。
 ## 职责：公共 preload / 稀有度配色与样式 / 金币与背包、装备等运行时状态 / 资源扫描 / UI 工具函数。
 ## ⚠ 状态跨场景存活：开新档必须像 GameRoot.start_new_game() 那样逐项手动清空。
 ## ⚠ preload 在编译期绑定，路径改名或删除会直接报错。
@@ -571,6 +571,10 @@ var coins: int = 1000                                  # 金币（单位：枚�
 ## 自动巡逻开关（跨场景保留：打完一场回来还在巡逻）。
 var patrol_on := false
 
+## 当前一局的自定义任务及追踪位置，换地图时保留。
+var custom_tasks: Array[Dictionary] = []
+var tracked_task_index := -1
+
 ## 每个角色各自的等级（键 = GameRoot.character_key()，缺键 = 1 级）。经验按人发，板凳不涨。
 ## 唯一写入点：GameRoot.add_exp() 与 start_new_game()。
 var level_by_character: Dictionary = {}
@@ -1009,7 +1013,7 @@ func sect_skill_targets_text(skill: Dictionary, level: int) -> String:
 
 # ── 门派技能的 SkillData 资源（resources/skills/sect_skills/）──
 # 约定：每个**主动**技能一份 .tres，路径 = resources/skills/sect_skills/<门派>/skill_<技能 id>.tres；
-# 被动技能不需要资源（只是属性加成，见 GameRoot._apply_sect_passives）。
+# 被动技能不需要资源（只是属性加成，见 GameRoot.derived_stats() 的第 ⑥ 步）。
 # 等级相关的东西（目标数阈值、每级加成、当前等级）仍在 SECT_SKILLS 表 + GameRoot.sect_skill_level()，
 # 战斗开始时会把这些"烤"进技能的副本（见 GameRoot._make_player_team）。
 

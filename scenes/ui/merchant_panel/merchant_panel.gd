@@ -6,7 +6,7 @@ const EquipmentSlot := preload("res://scenes/ui/equipment_slot.gd")
 
 ## 商人面板：把装备（ItemBase / ItemEquipment）摆成方格卖（MapNPC.Action.SELL_WEAPONS 用）。
 ##
-## 版面：名字居中 → 结果提示 → 6 列方格货架（6×20 = 120 格，一屏 6×10，其余靠滚动）；
+## 版面：顶部分类页签，窗口内是名字和 6 列方格货架（6×20 = 120 格）。
 ## 没有台词/银两/按键提示/关闭按钮，关交易走 Esc / B，余额看并排的背包那一行。
 ## 位置：屏幕最左边（左下角锚点），交易时背包同时开在最右边；尺寸由代码按视口算，视口小就少显示几行。
 ## 本文件不改钱、不改背包：确认后只 emit 信号，校验与扣款在 GameRoot。
@@ -40,21 +40,19 @@ const SLOT_SIZE := Vector2(84.0, 88.0)
 const TAG_HEIGHT := 20.0
 const TAG_BOTTOM_INSET := 2.0
 
-## 窗口离屏幕右边/下边的留白。
+## 窗口离屏幕左边/下边的留白。
 const WINDOW_MARGIN := 16.0
 ## 面板内部左右留白。
 const WINDOW_PADDING := 20.0
 ## 面板内部上下留白（1080 高要省着用）。
 const WINDOW_PADDING_V := 16.0
-## 名字行的预留高度（用于算窗口总高）。
-const HEADER_ROW_HEIGHT := 34.0
-## 提示行的预留高度（用于算窗口总高）。
-## VBox 里各块之间的间距（.tscn 里同值；现在只有名字/提示/货架三块 → 2 道）。
-const VBOX_SEPARATION := 8.0
+## 标题和货架的间距，与场景里的 VBox 一致。
+const VBOX_SEPARATION := 4.0
 ## 给竖直滚动条留的宽度，免得第 6 列被它挤掉。
 const SCROLLBAR_ALLOWANCE := 16.0
 
 @onready var title_label: Label = %TitleLabel
+@onready var _panel: Panel = $Panel
 ## 弹窗消息栈（原来的顶部信息栏已移除）。
 @onready var toast_stack: VBoxContainer = get_node_or_null(^"%ToastStack") as VBoxContainer
 ## 提示栈相对屏幕中心上移多少（与 WorldMap / PartyPanel 一致）。
@@ -62,14 +60,8 @@ const TOAST_RISE := 150.0
 ## 统一的弹窗消息外观（和地图提示共用一套）。
 const UiToast := preload("res://scenes/shared/ui_toast.gd")
 @onready var grid: GridContainer = %Grid
-## 顶部页签条（按装备部位分类）。
-@onready var tabs: HBoxContainer = get_node_or_null(^"%Tabs") as HBoxContainer
-## 页签下方那条横线：选中页签位置留缺口，表示下面全是这个页签的货。
-@onready var rule_row: Control = get_node_or_null(^"%RuleRow") as Control
-## 托架折线（左右各一条 Line2D，横线 + 圆弧 + 竖线连成一根）。
-@onready var line_left: Line2D = get_node_or_null(^"%LineLeft") as Line2D
-@onready var line_right: Line2D = get_node_or_null(^"%LineRight") as Line2D
-## 开口两侧向上的竖线：正好压在选中页签的左右边框上。
+@onready var tabs: HBoxContainer = %Tabs
+@onready var _tab_surface: Node2D = $TabSurface
 
 ## 滚动容器。用 get_node_or_null 而不是 %Scroll 直取：旧副本丢了节点时降级成"不能滚"并喊一声。
 @onready var scroll: ScrollContainer = get_node_or_null(^"%Scroll") as ScrollContainer
@@ -91,6 +83,7 @@ var _coins := 0
 ## 当前页签的部位（EquipType 值）；-1 = 还没定。
 var _active_type := -1
 var _tab_buttons: Array[Button] = []
+var _selected_tab: Button
 ## 弹确认框之前，焦点在哪个货架格子上（取消/关闭后要还回去，否则焦点会消失）。
 var _focus_before_confirm: Control = null
 
@@ -109,7 +102,11 @@ var _restore_scroll := false
 
 
 func _ready() -> void:
-	Paper.add_panel_pattern($Panel)
+	Paper.add_panel_pattern(_panel)
+	_tab_surface.draw.connect(_draw_active_tab)
+	tabs.sort_children.connect(_tab_surface.queue_redraw)
+	_panel.item_rect_changed.connect(_layout_tabs)
+	Paper.bind(tabs, _refresh_tab_styles)
 	# 根节点铺满全屏，必须忽略鼠标，否则并排的背包收不到任何事件；只影响根节点自己，子节点照常接管。
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hide()
@@ -136,12 +133,6 @@ func _ready() -> void:
 ## 按"货架 + 银两 + 已持有"重建方格并显示（副作用：show、收确认框、重建 %Grid、滚动回顶、重算尺寸）。
 ## 参数：p_title 名字；items 在卖的东西（顺序即显示顺序）；coins 只用于判买得起；owned 用于"持×n"。
 ## ⚠ 刻意不清空 message_label：买完是先 show_message() 再 deferred 重建，清了就永远看不到提示。
-	# 窗口大小一变，页签会重排，横线缺口也要跟着重算
-	if rule_row != null:
-		rule_row.resized.connect(_update_tabs_rule)
-
-
-
 func show_shop(p_title: String, items: Array[ItemBase], coins: int,
 		owned: Array[ItemBase]) -> void:
 	# 先记下这次是重新打开还是买完重建：重建时保留滚动位置与选中格，
@@ -166,41 +157,52 @@ func show_shop(p_title: String, items: Array[ItemBase], coins: int,
 
 ## 按「部位」生成页签。只有一种部位时不显示页签条（武器商这种）。
 func _rebuild_tabs() -> void:
+	_selected_tab = null
 	for child in tabs.get_children():
 		tabs.remove_child(child)
 		child.queue_free()
 	_tab_buttons.clear()
 	var types := _types_in_stock()
 	tabs.visible = types.size() > 1
+	_tab_surface.visible = tabs.visible
 	if types.is_empty():
 		return
 	if not types.has(_active_type):
 		_active_type = types[0]
+	if not tabs.visible:
+		return
+	var group := ButtonGroup.new()
 	for slot_type in types:
 		var button := Button.new()
-		button.text = _tab_label(slot_type)
+		var category := _tab_label(slot_type)
+		button.accessibility_name = category
+		button.text = category
 		button.toggle_mode = true
-		button.button_pressed = slot_type == _active_type
+		button.button_group = group
 		button.focus_mode = Control.FOCUS_ALL
-		button.custom_minimum_size = Vector2(72 if slot_type >= WEAPON_TAB_BASE else 96, 28)
+		button.custom_minimum_size = Vector2(30, 44)
+		button.add_theme_font_size_override("font_size", 22)
 		button.pressed.connect(_on_tab_pressed.bind(slot_type))
 		tabs.add_child(button)
 		_tab_buttons.append(button)
-	# 等这一帧布局算完再画，否则拿到的还是旧坐标
-	_update_tabs_rule.call_deferred()
+	_selected_tab = _tab_buttons[types.find(_active_type)]
+	_selected_tab.button_pressed = true
+	_refresh_tab_styles()
+
+
+func _refresh_tab_styles() -> void:
+	Paper.style_docked_tabs(_tab_buttons, _selected_tab, SIDE_TOP)
+	_tab_surface.queue_redraw()
+
+
+func _draw_active_tab() -> void:
+	if tabs.visible and is_instance_valid(_selected_tab):
+		Paper.draw_docked_tab(_tab_surface, _panel, _selected_tab, SIDE_TOP)
 
 
 ## 页签键：武器用 100 + weapon_type（避开 EquipType 的 1~8），其它用 equip_type。
 ## 这样武器商能按剑/刀/扇/枪/杖/爪 分页，防具商仍按部位分页。
 const WEAPON_TAB_BASE := 100
-## 开口两侧竖线往上延伸多少（压在选中页签的左右边框上，形成 ⊓ 托架）。
-const BRACKET_HEIGHT := 12.0
-## 托架线宽（与选中页签描边一致，略粗一点更清楚）。
-const LINE_THICKNESS := 3.0
-## 拐角圆弧半径（越大越圆）。
-const CORNER_RADIUS := 10.0
-## 圆角用多少段折线逼近（越大越圆）。
-const CORNER_SEGMENTS := 8
 
 
 func _tab_key(item: ItemBase) -> int:
@@ -243,19 +245,19 @@ func _visible_items() -> Array[ItemBase]:
 
 ## 点页签：切类目、重建货架、焦点落到新货架第一件。
 func _on_tab_pressed(slot_type: int) -> void:
-	if slot_type == _active_type:
+	if slot_type == _active_type or is_confirm_open():
+		return
+	var index := _types_in_stock().find(slot_type)
+	if index < 0 or index >= _tab_buttons.size():
 		return
 	SoundManager.play_sound(SoundManager.Sound.UI)
 	_active_type = slot_type
-	# 页签是 toggle_mode 的按钮，要手动做成"单选"：只有当前部位那个是按下态
-	var types := _types_in_stock()
-	for i in _tab_buttons.size():
-		if i < types.size():
-			_tab_buttons[i].button_pressed = types[i] == _active_type
+	_selected_tab = _tab_buttons[index]
+	_selected_tab.button_pressed = true
+	_refresh_tab_styles()
 	_focus_key = ""
 	_focus_index = 0
 	_rebuild_shelf()
-	_update_tabs_rule.call_deferred()
 	if scroll != null:
 		scroll.scroll_vertical = 0
 	_apply_window_geometry()
@@ -430,6 +432,9 @@ func _set_shelf_focus_enabled(enabled: bool) -> void:
 	var mode := Control.FOCUS_ALL if enabled else Control.FOCUS_NONE
 	for slot in _slots:
 		(slot as Control).focus_mode = mode
+	for tab in _tab_buttons:
+		tab.focus_mode = mode
+		tab.mouse_filter = Control.MOUSE_FILTER_STOP if enabled else Control.MOUSE_FILTER_IGNORE
 
 
 # ── 货架格子 ──
@@ -541,38 +546,39 @@ func _price_text(item: ItemBase) -> String:
 ## 为什么每次打开都调：窗口可能被玩家拉小过，"一屏几行"要跟着变（不然标题会被顶到屏幕外）。
 ## 副作用：改 _window_size、scroll.custom_minimum_size.y、Panel 的 anchor/offset。
 func _apply_window_geometry() -> void:
-	var panel := get_node_or_null(^"Panel") as Panel
-	if panel == null:
-		return
 	var view := get_viewport_rect().size
-	var fixed := HEADER_ROW_HEIGHT \
-			+ VBOX_SEPARATION * 2.0 + WINDOW_PADDING_V * 2.0 + WINDOW_MARGIN * 2.0
+	var tab_size := tabs.get_combined_minimum_size() if tabs.visible else Vector2.ZERO
+	var fixed := title_label.get_combined_minimum_size().y \
+			+ VBOX_SEPARATION + WINDOW_PADDING_V * 2.0 + WINDOW_MARGIN * 2.0
 	var row_height := SLOT_SIZE.y + GRID_SEPARATION_Y
 	var rows := VISIBLE_ROWS
 	if scroll != null:
-		var rows_budget := int(floor((view.y - fixed + GRID_SEPARATION_Y) / row_height))
+		var rows_budget := int(floor((view.y - fixed - tab_size.y + GRID_SEPARATION_Y) / row_height))
 		rows = clampi(rows_budget, 1, VISIBLE_ROWS)
 	var shelf_height := rows * row_height - GRID_SEPARATION_Y
 	if scroll != null:
 		scroll.custom_minimum_size.y = shelf_height
-	_window_size = Vector2(
-			GRID_COLUMNS * SLOT_SIZE.x + (GRID_COLUMNS - 1) * GRID_SEPARATION_X
-			+ SCROLLBAR_ALLOWANCE + WINDOW_PADDING * 2.0,
+	var shelf_width := GRID_COLUMNS * SLOT_SIZE.x + (GRID_COLUMNS - 1) * GRID_SEPARATION_X \
+			+ SCROLLBAR_ALLOWANCE + WINDOW_PADDING * 2.0
+	_window_size = Vector2(maxf(shelf_width, tab_size.x + WINDOW_PADDING * 2.0),
 			fixed - WINDOW_MARGIN * 2.0 + shelf_height)
 	# 锚到左下角：锚点 left=0 / top=1，offset 往右上"长"
-	panel.anchor_left = 0.0
-	panel.anchor_top = 1.0
-	panel.anchor_right = 0.0
-	panel.anchor_bottom = 1.0
-	panel.grow_horizontal = Control.GROW_DIRECTION_END
-	panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	panel.offset_left = WINDOW_MARGIN
-	panel.offset_right = WINDOW_MARGIN + _window_size.x
-	panel.offset_top = -(_window_size.y + WINDOW_MARGIN)
-	panel.offset_bottom = -WINDOW_MARGIN
+	_panel.offset_left = WINDOW_MARGIN
+	_panel.offset_right = WINDOW_MARGIN + _window_size.x
+	_panel.offset_top = -(_window_size.y + WINDOW_MARGIN)
+	_panel.offset_bottom = -WINDOW_MARGIN
 	# 货架居中（窗口比"6 列 + 滚动条"宽时，别把格子贴左边）
 	if scroll != null and scroll.size_flags_horizontal != Control.SIZE_SHRINK_CENTER:
 		scroll.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_layout_tabs()
+
+
+func _layout_tabs() -> void:
+	if not tabs.visible:
+		return
+	tabs.size = tabs.get_combined_minimum_size()
+	tabs.global_position = _panel.global_position + Vector2(WINDOW_PADDING, -tabs.size.y)
+	_tab_surface.queue_redraw()
 
 
 ## 键盘补丁：W A S D 在方格上移动焦点（方向键交给 Godot 的几何导航），走 Global.grid_nav()，与背包共用。
@@ -582,101 +588,6 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not visible or is_confirm_open():
 		return
 	Global.grid_nav(event, self)
-
-
-## 重画页签下面的横线：在选中页签的正下方留出缺口。
-## 缺口位置按页签的**全局矩形**换算到 RuleRow 的局部坐标，窗口缩放/页签增减都跟得上。
-## 重画页签下面的横线 + 开口两侧的竖线。
-## 选中页签用 _active_type 在页签列表里的下标定位（不依赖 button_pressed，
-## 刚重建完那一刻按钮状态可能还没同步）。
-func _update_tabs_rule(retry := 3) -> void:
-	if rule_row == null or line_left == null or line_right == null:
-		return
-	var width := rule_row.size.x
-	if width <= 1.0:
-		# 布局还没算完：等一帧再来
-		if retry > 0:
-			await get_tree().process_frame
-			_update_tabs_rule(retry - 1)
-		return
-	var row_rect := rule_row.get_global_rect()
-
-	# 找到选中页签
-	var types := _types_in_stock()
-	var index := types.find(_active_type)
-	var target: Button = null
-	if index >= 0 and index < _tab_buttons.size():
-		target = _tab_buttons[index]
-	if target == null or not is_instance_valid(target):
-		# 兜底：再用 button_pressed 找一次
-		for button in _tab_buttons:
-			if is_instance_valid(button) and button.button_pressed:
-				target = button
-				break
-	if target == null or not is_instance_valid(target):
-		# 没有选中页签：画一条通栏直线，不留开口
-		line_left.visible = false
-		line_right.visible = true
-		line_right.points = PackedVector2Array([
-			Vector2(0.0, LINE_THICKNESS * 0.5),
-			Vector2(width, LINE_THICKNESS * 0.5),
-		])
-		return
-
-	var r := target.get_global_rect()
-	var tab_left := r.position.x - row_rect.position.x
-	var tab_right := r.end.x - row_rect.position.x
-	# 页签底边在 RuleRow 上方，换成局部坐标是负数
-	var tab_bottom := r.end.y - row_rect.position.y
-	var gap_from := clampf(tab_left - 4.0, 0.0, width)
-	var gap_to := clampf(tab_right + 4.0, 0.0, width)
-
-	# 托架：左右各一条连续折线（横线 → 四分之一圆弧 → 竖线）
-	var h := LINE_THICKNESS
-	var radius := CORNER_RADIUS
-	var y_line := h * 0.5
-	var up_top := tab_bottom - BRACKET_HEIGHT
-	var left_x := tab_left - h * 0.5
-	var right_x := tab_right + h * 0.5
-
-	if line_left != null:
-		var pts := PackedVector2Array()
-		pts.append(Vector2(0.0, y_line))
-		pts.append(Vector2(maxf(0.0, left_x - radius), y_line))
-		# 圆弧：圆心在左上，从正下(90°)扫到正右(0°)
-		var cx := left_x - radius
-		var cy := y_line - radius
-		for i in range(CORNER_SEGMENTS + 1):
-			var a := lerpf(PI * 0.5, 0.0, float(i) / float(CORNER_SEGMENTS))
-			pts.append(Vector2(cx + cos(a) * radius, cy + sin(a) * radius))
-		pts.append(Vector2(left_x, up_top))
-		line_left.points = pts
-		line_left.visible = true
-
-	if line_right != null:
-		var pts2 := PackedVector2Array()
-		var rx := right_x
-		var cx2 := rx + radius
-		var cy2 := y_line - radius
-		pts2.append(Vector2(width, y_line))
-		pts2.append(Vector2(minf(width, cx2), y_line))
-		# 镜像圆弧：从正下(90°)扫到正左(180°)
-		for i in range(CORNER_SEGMENTS + 1):
-			var a2 := lerpf(PI * 0.5, PI, float(i) / float(CORNER_SEGMENTS))
-			pts2.append(Vector2(cx2 + cos(a2) * radius, cy2 + sin(a2) * radius))
-		pts2.append(Vector2(rx, up_top))
-		line_right.points = pts2
-		line_right.visible = true
-
-
-func _quarter_fan(center: Vector2, r: float, a0: float, a1: float) -> PackedVector2Array:
-	var pts := PackedVector2Array()
-	pts.append(center)
-	var segments := CORNER_SEGMENTS
-	for i in range(segments + 1):
-		var a := lerpf(a0, a1, float(i) / float(segments))
-		pts.append(center + Vector2(cos(a), sin(a)) * r)
-	return pts
 
 
 func show_message(text: String) -> void:

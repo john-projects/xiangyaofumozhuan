@@ -1,12 +1,12 @@
-# battle_stats_panel.gd —— 伤害统计面板：战斗里贴在右上角出手顺序条下面，地图上是同一块面板。
+# battle_stats_panel.gd —— 伤害统计面板：战斗和地图共用右上角这块面板。
 # 纯显示：数据全在 Global（battle_stats_roster / battle_stats_last / battle_stats_total），
 # 本脚本不记任何账，只监听 Global.battle_stats_changed 刷新自己。
 # 为什么要拆成"Global 存数据 + 面板只显示"：面板是场景的一部分，打完仗跟着场景一起销毁，
 # 而「总计」要跨战斗、「上场战斗」回到地图上还要能看 —— 数据必须活过场景切换。
 #
 # ── 两个维度 ──
-#   顶部页签：总计（所有战斗累计）/ 上场战斗（战斗中 = 正在打的这场；在地图上 = 刚打完的那场）
 #   左侧页签：伤害（自己造成的）/ 治疗（自己治疗别人的）/ 承伤（自己吃到的）
+#   顶部靠左：总计（所有战斗累计）/ 上场战斗（战斗中 = 正在打的这场；在地图上 = 刚打完的那场）
 #
 # ── 键为什么是角色显示名 ──
 #   战斗里跑的是 GameRoot._make_player_team() duplicate() 出来的副本，resource_path 为空，
@@ -21,22 +21,22 @@ class_name BattleStatsPanel
 
 const Paper := preload("res://styles/paper_ui.gd")
 
-## 顶部页签：总计（跨场累计）/ 上场战斗（战斗中是本场，地图上是上一场）。
+## 顶部：总计（跨场累计）/ 上场战斗（战斗中是本场，地图上是上一场）。
 enum TopTab { TOTAL, BATTLE }
-## 左侧页签：伤害 / 治疗 / 承伤。
+## 左侧：伤害 / 治疗 / 承伤。
 enum SideTab { DAMAGE, HEALING, TAKEN }
 
 # ── 尺寸常量（面板宽度由 .tscn 的左右 offset 定死，这里只管内部排布和纵向高度）──
 
 ## 面板上下内边距（和 .tscn 里 VBox 的 offset_top / offset_bottom 一致，算高度要加回来）。
-const PAD_V := 12.0
+const PAD_V := 8.0
 ## 一行数据的高度。
-const ROW_H := 30.0
+const ROW_H := 26.0
 ## 名字列 / 数值列的固定宽度（够放 3 个汉字 / 5 位数字；上万会压成「1.2万」，不会溢出）。
 const NAME_W := 84.0
 ## 右侧「数值（占比）」整块的宽度：固定住，所有行的条形右端才能对齐。
 ## 够放 "9999（100%）" 这种最长组合。
-const NUMBERS_W := 146.0
+const NUMBERS_W := 124.0
 
 # ── 配色（伤害红、治疗绿、承伤蓝）──
 
@@ -60,7 +60,7 @@ const SEG_PALETTE := [
 	Color("#9a6d9f"), Color("#808747"),
 ]
 
-## 明细面板宽度（贴在主面板左边，主面板 510 宽、明细 340 宽，中间留 12px）。
+## 明细面板宽度，明细和外框之间留 12px。
 const DETAIL_WIDTH := 340.0
 ## 明细面板上下内边距（和 .tscn 里 Detail/Margin 的 margin_top/bottom 一致，算高度要加回来）。
 const DETAIL_PAD_V := 10.0
@@ -76,6 +76,12 @@ const KIND_ORDER := ["attack", "skill", "dot", "hot", "other"]
 @onready var damage_tab: Button = %DamageTab
 @onready var heal_tab: Button = %HealTab
 @onready var taken_tab: Button = %TakenTab
+@onready var _scope_tabs: Array[Button] = [total_tab, battle_tab]
+@onready var _metric_tabs: Array[Button] = [damage_tab, heal_tab, taken_tab]
+@onready var _scope_strip: HBoxContainer = $TopTabs
+@onready var _metric_strip: VBoxContainer = $MetricTabs
+@onready var _tab_surface: Node2D = $TabSurface
+@onready var _outer_frame: Panel = $OuterFrame
 ## 悬停明细的浮层（平时隐藏，鼠标停在某一行上才出现）。
 @onready var detail: Panel = %Detail
 @onready var detail_body: VBoxContainer = %DetailBody
@@ -84,11 +90,13 @@ const KIND_ORDER := ["attack", "skill", "dot", "hot", "other"]
 ## 当前顶部页 / 左侧页。
 var _top := TopTab.TOTAL
 var _side := SideTab.DAMAGE
-## 榜单角色名（Global.battle_stats_roster 的副本，按上场顺序）。
+## 开战前的地图出战名单只用于显示初始零值。
+var _initial_names: Array[String] = []
+## 榜单角色名，优先按上场战斗名册的顺序。
 var _names: Array[String] = []
 ## 姓名 → 行控件 {"root": HBoxContainer, "value": Label, "percent": Label, "bar": Control, "segs": Array}。
 var _rows: Dictionary = {}
-## 表头右侧的「合计」数值（空状态时为 null）。
+## 表头右侧的「合计」数值。
 var _summary: Label = null
 ## 鼠标当前停在哪一行的角色名（"" = 没停在任何行上）。
 var _hovered := ""
@@ -96,19 +104,23 @@ var _hovered := ""
 
 ## 生命周期：两组页签各建一个 ButtonGroup（互斥），挂到 Global 的统计变化信号上，再画一次。
 func _ready() -> void:
-	Paper.bind(self, _refresh_skin)
 	var top_group := ButtonGroup.new()
-	total_tab.button_group = top_group
-	battle_tab.button_group = top_group
+	for button in _scope_tabs:
+		button.button_group = top_group
 	total_tab.pressed.connect(_set_top.bind(TopTab.TOTAL))
 	battle_tab.pressed.connect(_set_top.bind(TopTab.BATTLE))
 
 	var side_group := ButtonGroup.new()
-	for button in [damage_tab, heal_tab, taken_tab]:
+	for button in _metric_tabs:
 		button.button_group = side_group
 	damage_tab.pressed.connect(_set_side.bind(SideTab.DAMAGE))
 	heal_tab.pressed.connect(_set_side.bind(SideTab.HEALING))
 	taken_tab.pressed.connect(_set_side.bind(SideTab.TAKEN))
+	_tab_surface.draw.connect(_draw_active_tabs)
+	_metric_strip.sort_children.connect(_tab_surface.queue_redraw)
+	_scope_strip.sort_children.connect(_tab_surface.queue_redraw)
+	item_rect_changed.connect(_tab_surface.queue_redraw)
+	Paper.bind(self, _refresh_skin)
 
 	# 数据变了（开新战斗 / 每一笔伤害治疗）就刷新；面板换了场景会自己断开，不用手动解绑。
 	Global.battle_stats_changed.connect(_on_stats_changed)
@@ -117,8 +129,14 @@ func _ready() -> void:
 
 
 func _refresh_skin() -> void:
+	var outer_style := StyleBoxFlat.new()
+	outer_style.bg_color = Paper.tone(Paper.INSET).darkened(0.1)
+	outer_style.border_color = Paper.tone(Paper.EDGE)
+	outer_style.set_border_width_all(2)
+	outer_style.set_corner_radius_all(7)
+	_outer_frame.add_theme_stylebox_override("panel", outer_style)
 	detail.add_theme_stylebox_override("panel", Paper.THEME.get_stylebox(&"panel", &"PanelContainer"))
-	$VBox/Divider.color = Paper.tone(Paper.EDGE) if Paper.UiSkin.is_ink() else Color(0.70, 0.57, 0.38, 1)
+	_refresh_tab_styles()
 	_rebuild_rows()
 	_refresh()
 
@@ -162,13 +180,21 @@ func _update_hover(mouse := Vector2.INF) -> void:
 		_show_detail(found)
 
 
+## 地图首次进场或队伍变化时提供初始显示名单。
+func set_initial_roster(names: PackedStringArray) -> void:
+	_initial_names.clear()
+	for who in names:
+		if not who.is_empty() and not _initial_names.has(who):
+			_initial_names.append(who)
+	_on_stats_changed()
+
+
 ## 参战名册变了才重建行控件（内容相同就不动，避免一笔伤害就重建一遍 UI）。
-## "还没建过"也要建一次：开新档/第一次进图时名册是空的，得先把「暂无统计」画出来并把高度收好。
 func _sync_roster() -> void:
-	if _names == Global.battle_stats_roster and list.get_child_count() > 0:
+	var roster := _initial_names if Global.battle_stats_roster.is_empty() else Global.battle_stats_roster
+	if _names == roster and list.get_child_count() > 0:
 		return
-	_names.clear()
-	_names.append_array(Global.battle_stats_roster)
+	_names.assign(roster)
 	_rebuild_rows()
 
 
@@ -203,8 +229,8 @@ func _set_top(tab: TopTab) -> void:
 	if _top == tab:
 		return
 	_top = tab
-	total_tab.button_pressed = tab == TopTab.TOTAL
-	battle_tab.button_pressed = tab == TopTab.BATTLE
+	_scope_tabs[_top].button_pressed = true
+	_refresh_tab_styles()
 	SoundManager.play_sound(SoundManager.Sound.UI)
 	_refresh()
 
@@ -214,16 +240,58 @@ func _set_side(tab: SideTab) -> void:
 	if _side == tab:
 		return
 	_side = tab
-	damage_tab.button_pressed = tab == SideTab.DAMAGE
-	heal_tab.button_pressed = tab == SideTab.HEALING
-	taken_tab.button_pressed = tab == SideTab.TAKEN
+	_metric_tabs[_side].button_pressed = true
+	_refresh_tab_styles()
 	SoundManager.play_sound(SoundManager.Sound.UI)
 	_refresh()
 
 
+func _refresh_tab_styles() -> void:
+	Paper.style_docked_tabs(_metric_tabs, _metric_tabs[_side], SIDE_LEFT, 0.0)
+	Paper.style_docked_tabs(_scope_tabs, _scope_tabs[_top], SIDE_TOP, 0.0)
+	_tab_surface.queue_redraw()
+
+
+func _draw_active_tabs() -> void:
+	# 选中页签和统计区共用一个轮廓，接缝与拐角只画一次。
+	var outline := PackedVector2Array([Vector2.ZERO, Vector2(size.x, 0), size, Vector2(0, size.y)])
+	var horizontal := Transform2D(Vector2.DOWN, Vector2.RIGHT, Vector2.ZERO)
+	outline = Geometry2D.merge_polygons(outline, _tab_outline(_scope_tabs[_top], horizontal))[0]
+	outline = Geometry2D.merge_polygons(outline, _tab_outline(_metric_tabs[_side], Transform2D.IDENTITY))[0]
+
+	# 只采样原皮肤的内衬，边框由合并后的轮廓统一绘制。
+	var style := Paper.THEME.get_stylebox(&"panel", &"Panel") as StyleBoxTexture
+	var texture := style.texture
+	var texture_size := texture.get_size()
+	var texture_start := Vector2(style.texture_margin_left, style.texture_margin_top)
+	var texture_end := texture_size - Vector2(style.texture_margin_right, style.texture_margin_bottom)
+	var fill_start := Vector2(_metric_strip.position.x, _scope_strip.position.y)
+	var fill_size := size - fill_start
+	var uvs := PackedVector2Array()
+	for point in outline:
+		var fraction := (point - fill_start) / fill_size
+		uvs.append((texture_start + (texture_end - texture_start) * fraction) / texture_size)
+	_tab_surface.draw_polygon(outline, PackedColorArray([Color.WHITE]), uvs, texture)
+	outline.append(outline[0])
+	var border := Color("#8ea4af") if Paper.UiSkin.is_ink() else Color("#795939")
+	_tab_surface.draw_polyline(outline, border, 1.5, true)
+
+
+func _tab_outline(button: Button, axes: Transform2D) -> PackedVector2Array:
+	var origin := axes * (button.global_position - global_position)
+	var edge := origin + axes * button.size
+	var corner := 5.0
+	# 向统计区重叠 1px，保证两块多边形共享面积。
+	return axes * PackedVector2Array([
+		Vector2(1.0, origin.y), Vector2(origin.x + corner, origin.y),
+		Vector2(origin.x, origin.y + corner), Vector2(origin.x, edge.y - corner),
+		Vector2(origin.x + corner, edge.y), Vector2(1.0, edge.y),
+	])
+
+
 # ── 界面 ──
 
-## 清空 List 并重建：表头（合计）+ 每个参战角色一行；没人参战时只有一行"暂无统计"。
+## 清空 List 并重建：表头（合计）+ 每个参战角色一行。
 ## 行控件建好后调一次 _fit_height()，把面板高度收成内容高度（人少时不留一大块空白）。
 func _rebuild_rows() -> void:
 	for child in list.get_children():
@@ -232,19 +300,9 @@ func _rebuild_rows() -> void:
 	_rows.clear()
 	_summary = null
 
-	if _names.is_empty():
-		var empty := Label.new()
-		empty.text = "暂无统计"
-		empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		empty.add_theme_font_size_override("font_size", 17)
-		empty.add_theme_color_override("font_color", Paper.tone(DIM_COLOR))
-		list.add_child(empty)
-		_fit_height.call_deferred()
-		return
-
 	# 表头：左"合计"，右总数值（跟着左侧页签变）。
 	var header := HBoxContainer.new()
-	header.add_theme_constant_override("separation", 6)
+	header.add_theme_constant_override("separation", 4)
 	header.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var caption := Label.new()
 	caption.text = "合计"
@@ -272,7 +330,7 @@ func _rebuild_rows() -> void:
 func _make_row(who: String) -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.custom_minimum_size = Vector2(0, ROW_H)
-	row.add_theme_constant_override("separation", 6)
+	row.add_theme_constant_override("separation", 4)
 	# 整块面板只有页签按钮吃鼠标，其余全部穿透（地图上盖住 NPC 也照样点得到）。
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
@@ -331,7 +389,7 @@ func _make_row(who: String) -> HBoxContainer:
 ## 数据从 Global.battle_stats_last（上场战斗）或 Global.battle_stats_total（总计）现取；
 ## 同数值按上场顺序排（不来回跳）。
 func _refresh() -> void:
-	if _summary == null or _rows.is_empty():
+	if _summary == null:
 		# 没有榜单时明细也没意义，顺手收掉（否则换阵容后会留一块浮层）。
 		if detail != null and detail.visible:
 			detail.hide()
@@ -471,7 +529,7 @@ func _show_detail(who: String) -> void:
 	var center_y := row.get_global_rect().get_center().y
 	var bottom_limit := maxf(8.0, screen_h - h - 8.0)
 	var top := clampf(center_y - h * 0.5, 8.0, bottom_limit)
-	var x := -DETAIL_WIDTH - 12.0
+	var x := _outer_frame.position.x - DETAIL_WIDTH - 12.0
 	if turn_order != null and turn_order.is_visible_in_tree():
 		var order_rect := turn_order.get_global_rect()
 		var detail_rect := Rect2(Vector2(global_position.x + x, top), detail.size)
@@ -637,12 +695,13 @@ func _make_detail_separator() -> ColorRect:
 	return line
 
 
-## 把面板高度收成"刚好装下内容"：高度跟着行数走（1 人队和 5 人队都不会留一块空白）。
-## 用容器的 get_combined_minimum_size() 而不是自己乘常量：字体行高比 ROW_H 高时不会把内容挤出去。
+## 按行数收紧面板，同时给左侧三个页签留出可贴边的高度。
 func _fit_height() -> void:
 	if content == null:
 		return
-	offset_bottom = offset_top + PAD_V * 2.0 + content.get_combined_minimum_size().y
+	var content_height := PAD_V * 2.0 + content.get_combined_minimum_size().y
+	var tab_height := _metric_strip.get_combined_minimum_size().y
+	offset_bottom = offset_top + maxf(content_height, tab_height)
 
 
 ## 数值显示：一律整数（伤害是 float，直接 str 会出现 12.000000）；

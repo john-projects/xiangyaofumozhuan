@@ -99,12 +99,14 @@ const AUTO_CAST_PANEL := preload("res://scenes/ui/pause_menu/auto_cast_panel.tsc
 const MSG_LOG_SCRIPT := preload("res://scenes/shared/msg_log.gd")
 ## 队伍管理二级页（操作菜单 →「队伍管理」）。见 scenes/ui/party_panel/。
 const PARTY_PANEL_SCENE := preload("res://scenes/ui/party_panel/party_panel.tscn")
+const PARTY_LINEUP_SCENE := preload("res://scenes/ui/party_panel/party_lineup.tscn")
 ## 商人面板（NPC 交互类型 SELL_WEAPONS，按 E 直接打开）。见 scenes/ui/merchant_panel/。
 const MERCHANT_PANEL_SCENE := preload("res://scenes/ui/merchant_panel/merchant_panel.tscn")
 ## 背包（操作菜单的「背包」或地图上按 B）。见 scenes/ui/bag_panel/。
 const BAG_PANEL_SCENE := preload("res://scenes/ui/bag_panel/bag_panel.tscn")
 ## 角色属性面板（操作菜单的「角色属性」或地图上按 C）。见 scenes/ui/stats_panel/。
 const STATS_PANEL_SCENE := preload("res://scenes/ui/stats_panel/stats_panel.tscn")
+const QUEST_PANEL_SCENE := preload("res://scenes/ui/quest_panel/quest_panel.tscn")
 ## 拍地图截图（战斗背景）时最多等多少帧 frame_post_draw；headless / 最小化时渲染不推进，超时就放弃。
 const PHOTO_WAIT_FRAMES := 20
 ## 对话卷轴锚定屏幕底边，选项内容太多时在面板内滚动。
@@ -272,6 +274,7 @@ var _bag_with_shop := false
 var _stats_from_menu := false
 ## 团队和自动施法共用同一返回路径，来源可能是操作菜单或地图入口。
 var _subpanel_from_menu := false
+var _party_from_lineup := false
 
 ## 当前商人的配置（开面板时记下，买完重建货架要用）。null = 商人面板没开。
 ## 商人**不走** NPC 对话面板，所以 _panel_npc 对商人一直是 null，得单独记。
@@ -280,13 +283,15 @@ var _merchant_data: MapNPC
 ## 当前浮层的焦点环（按视觉顺序）。W/S 用它循环；打开浮层/重建列表时填，关掉时清空。
 var _focus_ring: Array[Control] = []
 
-## 五个 UI 浮层节点（运行时实例化，见 _setup_overlays）。
+## UI 浮层节点（运行时实例化，见 _setup_overlays）。
 var _pause_menu: PauseMenu
 var _auto_cast_panel
 var _party_panel: PartyPanel
+var _party_lineup
 var _merchant_panel: MerchantPanel
 var _bag_panel: BagPanel
 var _stats_panel: StatsPanel
+var _quest_panel
 
 # ── 场景节点引用（% = unique_name_in_owner）──
 # @onready 变量在 _ready() 前一刻才赋值，所以 setup() 里读它们是 null。
@@ -313,6 +318,7 @@ var _leader_key := ""
 ## UI 层（CanvasLayer）。操作菜单等浮层运行时挂到这里（见 _setup_overlays），不随相机移动、不参与 y_sort。
 @onready var ui_layer: CanvasLayer = $UI
 @onready var map_shortcuts = %MapShortcuts
+@onready var quest_tracker: Label = %QuestTracker
 ## 右上角的伤害统计面板（和战斗里那块是同一个场景，数据都读 Global）。
 ## 它不在 _setup_overlays() 里创建，而是 world_map.tscn 直接摆好的常驻 HUD。
 @onready var battle_stats: BattleStatsPanel = $UI/BattleStats
@@ -420,6 +426,7 @@ func _ready() -> void:
 	# ── 队伍立绘：队长名字 + 上阵队友跟随 ──
 	# 必须排在 player.position 设好之后：跟随者要靠轨迹排在队长身后。
 	_setup_party_visuals()
+	_refresh_initial_battle_stats()
 
 	# ── NPC ──
 	_spawn_npcs()
@@ -890,6 +897,7 @@ func _sync_map_hud_visibility() -> void:
 	if battle_stats != null:
 		battle_stats.visible = show_hud
 	map_shortcuts.visible = show_hud
+	quest_tracker.visible = show_hud and not quest_tracker.text.is_empty()
 	var show_badges := not (_stats_open or _bag_open or _shop_open)
 	map_name_label.visible = show_badges
 	if _patrol_toggle != null:
@@ -1408,12 +1416,32 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		return
 
+	if _party_lineup != null and _party_lineup.visible:
+		if event.is_action_pressed("ui_cancel"):
+			_close_party_lineup()
+			get_viewport().set_input_as_handled()
+		elif _overlay_nav(event):
+			get_viewport().set_input_as_handled()
+		return
+
 	if _auto_cast_panel != null and _auto_cast_panel.visible:
 		if event.is_action_pressed("ui_cancel"):
 			_back_from_auto_cast_panel()
 			get_viewport().set_input_as_handled()
 		elif _overlay_nav(event):
 			get_viewport().set_input_as_handled()
+		return
+
+	if _quest_panel != null and _quest_panel.visible:
+		if event.is_action_pressed("ui_cancel"):
+			_quest_panel.go_back()
+			get_viewport().set_input_as_handled()
+		elif not _quest_panel.is_editing():
+			if _is_interact_event(event):
+				_quest_panel.activate_focused()
+				get_viewport().set_input_as_handled()
+			elif _overlay_nav(event):
+				get_viewport().set_input_as_handled()
 		return
 
 
@@ -1476,10 +1504,12 @@ func _is_interact_event(event: InputEvent) -> bool:
 ## 有没有任何挡住走动的 UI 开着（对话面板 / 菜单 / 队伍 / 商人 / 背包 / 属性）。
 func _ui_open() -> bool:
 	return (_panel_open or _menu_open or _party_open or _shop_open or _bag_open or _stats_open
-			or (_auto_cast_panel != null and _auto_cast_panel.visible))
+			or (_party_lineup != null and _party_lineup.visible)
+			or (_auto_cast_panel != null and _auto_cast_panel.visible)
+			or (_quest_panel != null and _quest_panel.visible))
 
 
-## 实例化五个 UI 浮层并接好信号（_ready 调一次）。挂 UI(CanvasLayer) 下：不随相机、不参与 y_sort。
+## 实例化 UI 浮层并接好信号（_ready 调一次）。挂 UI(CanvasLayer) 下：不随相机、不参与 y_sort。
 ## 为什么代码接线：这些场景是运行时 instantiate 的，编辑器里连不了信号。
 func _setup_overlays() -> void:
 	_pause_menu = PAUSE_MENU_SCENE.instantiate() as PauseMenu
@@ -1503,6 +1533,11 @@ func _setup_overlays() -> void:
 	_party_panel.undeploy_requested.connect(_on_party_undeploy_requested)
 	_party_panel.remove_requested.connect(_on_party_remove_requested)
 	_party_panel.lead_requested.connect(_on_party_lead_requested)
+
+	_party_lineup = PARTY_LINEUP_SCENE.instantiate()
+	ui_layer.add_child(_party_lineup)
+	_party_lineup.close_requested.connect(_close_party_lineup)
+	_party_lineup.team_requested.connect(_open_party_panel.bind(true))
 
 	_bag_panel = BAG_PANEL_SCENE.instantiate() as BagPanel
 	ui_layer.add_child(_bag_panel)
@@ -1537,6 +1572,13 @@ func _setup_overlays() -> void:
 	_merchant_panel.sell_requested.connect(_on_item_sell_requested)
 	# 确认框开关 → 同步背包格子的键盘焦点（模态期间不让方向键跑到背包上按 E）
 	_merchant_panel.confirm_changed.connect(_on_merchant_confirm_changed)
+
+	_quest_panel = QUEST_PANEL_SCENE.instantiate()
+	ui_layer.add_child(_quest_panel)
+	_quest_panel.close_requested.connect(_close_quest_panel)
+	_quest_panel.focusables_changed.connect(func(): _set_focus_ring(_quest_panel.focus_ring(), false))
+	_quest_panel.tracking_changed.connect(_refresh_quest_tracker)
+	_refresh_quest_tracker()
 
 	# 弹窗栈永远画最上层：浮层都是后加的，不把它挪到最后，弹窗会被面板挡住。
 	ui_layer.move_child(toast_stack, -1)
@@ -1585,13 +1627,13 @@ func _close_bag() -> void:
 
 ## 打开角色属性面板。参数 from_menu 语义同 _open_bag（关掉时退回菜单）。
 ## C 只打开属性面板，若背包已经打开则同步展示的角色。
-func _open_stats(from_menu := false) -> void:
+func _open_stats(from_menu := false, skills_only := false) -> void:
 	_stats_open = true
 	_stats_from_menu = from_menu
 	if from_menu:
 		_pause_menu.hide()
 		_menu_open = false        # 菜单确实不显示了，状态位要跟着诚实（关闭时由 _close_stats 再弹回来）
-	_stats_panel.show_stats(_party)
+	_stats_panel.show_stats(_party, skills_only)
 	if _bag_open:
 		# 背包先开着的话，属性面板跟着它看同一个人
 		_stats_panel.show_character(_bag_panel.current_character())
@@ -1625,8 +1667,8 @@ func _on_menu_stats_requested() -> void:
 ## 关闭属性面板回游戏（Esc / C 都走这里）。背包若还开着就留着，两个窗口独立。
 ## 若这次是从菜单进来的，顺手把菜单弹回来。
 func _close_stats() -> void:
-	_stats_panel.close_skill_panel()
 	_stats_open = false
+	_stats_panel.close_skill_panel()
 	TooltipManager.hide_tip()
 	_stats_panel.hide()
 	_set_focus_ring(_combined_ring())
@@ -1657,6 +1699,9 @@ func _on_stats_points_spent() -> void:
 
 
 func _on_stats_skill_panel_changed() -> void:
+	if _stats_open and not _stats_panel.panel.visible and not _stats_panel.is_skill_panel_open():
+		_close_stats()
+		return
 	_set_focus_ring(_combined_ring(), false)
 	if _bag_open:
 		_bag_panel.refresh_coins()
@@ -1701,14 +1746,33 @@ func _on_map_shortcut(action: StringName) -> void:
 			_open_bag()
 		&"stats":
 			_open_stats()
+		&"skills":
+			_open_stats(false, true)
+		&"quests":
+			_quest_panel.open()
+			_set_focus_ring(_quest_panel.focus_ring(), false)
 		&"party":
-			_open_party_panel()
+			_open_party_lineup()
 		&"auto_cast":
 			_open_auto_cast_panel()
 		&"skin":
 			Paper.UiSkin.cycle()
 		&"system":
 			_open_pause_menu()
+
+
+func _close_quest_panel() -> void:
+	_quest_panel.hide()
+	_focus_ring.clear()
+	_sync_map_hud_visibility()
+
+
+func _refresh_quest_tracker() -> void:
+	var index := Global.tracked_task_index
+	quest_tracker.text = ""
+	if index >= 0 and index < Global.custom_tasks.size():
+		quest_tracker.text = "追踪任务　%s" % Global.custom_tasks[index]["title"]
+	quest_tracker.visible = not _ui_open() and not quest_tracker.text.is_empty()
 
 
 func _open_auto_cast_panel() -> void:
@@ -1724,8 +1788,24 @@ func _back_from_auto_cast_panel() -> void:
 
 
 
-## 打开队伍管理二级页：把操作菜单藏起来（避免两层都亮着），按 _party 与 deployed 重建列表。
-func _open_party_panel() -> void:
+func _open_party_lineup() -> void:
+	_party_lineup.refresh(deployed)
+	_party_lineup.show()
+	_set_focus_ring(_collect_focusable(_party_lineup))
+	_sync_map_hud_visibility()
+
+
+func _close_party_lineup() -> void:
+	_party_lineup.hide()
+	_focus_ring.clear()
+	_sync_map_hud_visibility()
+
+
+## 打开团队管理，关闭后回到原入口。
+func _open_party_panel(from_lineup := false) -> void:
+	_party_from_lineup = from_lineup
+	if from_lineup:
+		_party_lineup.hide()
 	_subpanel_from_menu = _menu_open
 	_party_open = true
 	_pause_menu.hide()
@@ -1739,7 +1819,17 @@ func _open_party_panel() -> void:
 func _back_from_party_panel() -> void:
 	_party_open = false
 	_party_panel.hide()
-	_return_from_menu_panel()
+	if _party_from_lineup:
+		_party_from_lineup = false
+		_open_party_lineup()
+	else:
+		_return_from_menu_panel()
+
+
+func _refresh_party_panel() -> void:
+	if _party_open:
+		_party_panel.show_party(_party, deployed)
+		_set_focus_ring(_party_panel.focus_ring())
 
 
 func _return_from_menu_panel() -> void:
@@ -2023,13 +2113,6 @@ func _overlay_nav(event: InputEvent) -> bool:
 ## 收集容器里所有可点按钮（按视觉顺序），实现在 Global.collect_focusable()（与主菜单共用，置灰的不进环）。
 func _collect_focusable(root: Node) -> Array[Control]:
 	return Global.collect_focusable(root)
-
-
-## 延迟同步队伍管理面板的焦点环（重建是 deferred 的，否则拿到的是要被释放的旧按钮）。
-## 焦点落在第一个可点按钮上：列表长度刚变，记住旧下标没意义。
-func _sync_party_focus() -> void:
-	if _party_open and _party_panel != null:
-		_set_focus_ring(_party_panel.focus_ring())
 
 
 ## 打开某个 NPC 的对话/传送面板（调用方保证 npc 非 null）。
@@ -2341,16 +2424,27 @@ func notify_party_changed(message := "") -> void:
 	if _party_open:
 		if not message.is_empty():
 			_party_panel.show_message(message)
-		_party_panel.show_party.call_deferred(_party, deployed)
-		_sync_party_focus.call_deferred()
+		_refresh_party_panel.call_deferred()
+	elif _party_lineup != null and _party_lineup.visible:
+		_party_lineup.refresh(deployed)
 	# 上阵名单变了 → 地图上的跟随队伍跟着变；deferred 理由同上。
 	_rebuild_companions.call_deferred()
+	_refresh_initial_battle_stats()
 	# 队长（上阵第一位）换人 → 地图上操控的立绘/3D 头像也要跟着换。
 	var new_leader := _leader_stats()
 	var new_key := GameRoot.character_key(new_leader) if new_leader != null else ""
 	if new_key != _leader_key:
 		_leader_key = new_key
 		_refresh_player_avatar.call_deferred()
+
+func _refresh_initial_battle_stats() -> void:
+	var names := GameRoot.party_names_of(deployed)
+	if names.is_empty():
+		var leader := _leader_stats()
+		if leader != null:
+			names.append(leader.name)
+	battle_stats.set_initial_roster(names)
+
 
 ## 关闭对话面板（「再想想」按钮与 Esc 都走这里）。
 ## 不清理 panel_buttons：下次 _open_panel() 会重建，且隐藏父节点下的旧按钮不可见也不接收输入。

@@ -154,16 +154,20 @@ func _style_text(control: Control, font_size: int) -> void:
 
 ## 打开面板并展示团队里"当前主角"的属性。
 ## 参数 members：团队名册（只读；**别叫 party**，模板里那类警告就是这么来的）。
-func show_stats(members: Array[UnitStats]) -> void:
+func show_stats(members: Array[UnitStats], skills_only := false) -> void:
 	skill_panel.hide()
-	panel.show()
+	panel.visible = not skills_only
 	show()
 	character_area.show_party(members)
 	_rebuild()
 	_apply_geometry()
+	if skills_only and current_character() != null:
+		_open_skill_panel(false)
+	elif skills_only:
+		panel.show()
 
 
-func _open_skill_panel() -> void:
+func _open_skill_panel(play_sound := true) -> void:
 	var character := current_character()
 	if character == null:
 		return
@@ -171,7 +175,8 @@ func _open_skill_panel() -> void:
 		close_skill_panel()
 		return
 	TooltipManager.hide_tip()
-	SoundManager.play_sound(SoundManager.Sound.UI)
+	if play_sound:
+		SoundManager.play_sound(SoundManager.Sound.UI)
 	_layout_skill_panel()
 	skill_panel.open_for(character)
 
@@ -202,7 +207,8 @@ func close_skill_panel() -> void:
 	if not is_skill_panel_open():
 		return
 	skill_panel.hide()
-	skill_button.grab_focus()
+	if panel.visible:
+		skill_button.grab_focus()
 	skill_panel_changed.emit()
 
 
@@ -214,6 +220,8 @@ func current_character() -> UnitStats:
 ## 当前可以聚焦的控件。
 ## 装备栏**不进环**：背包同屏，那边已经有一份可点的装备栏。
 func focus_ring() -> Array[Control]:
+	if not panel.visible:
+		return skill_panel.focus_ring() if is_skill_panel_open() else []
 	var out: Array[Control] = []
 	out.append_array(character_area.focus_ring())
 	for button in _attr_plus_buttons:

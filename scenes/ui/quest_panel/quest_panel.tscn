@@ -1,0 +1,206 @@
+[gd_scene format=3]
+
+[ext_resource type="Theme" path="res://styles/paper_theme.tres" id="1_paper"]
+[ext_resource type="Script" path="res://scenes/ui/quest_panel/quest_panel.gd" id="2_panel"]
+
+[sub_resource type="ButtonGroup" id="ButtonGroup_tabs"]
+resource_local_to_scene = true
+
+[node name="QuestPanel" type="Control"]
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme = ExtResource("1_paper")
+script = ExtResource("2_panel")
+
+[node name="Frame" type="Panel" parent="."]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -396.0
+offset_top = -294.0
+offset_right = 396.0
+offset_bottom = 294.0
+
+[node name="Margin" type="MarginContainer" parent="Frame"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+theme_override_constants/margin_left = 22
+theme_override_constants/margin_top = 16
+theme_override_constants/margin_right = 22
+theme_override_constants/margin_bottom = 18
+
+[node name="Content" type="VBoxContainer" parent="Frame/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Header" type="HBoxContainer" parent="Frame/Margin/Content"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Heading" type="VBoxContainer" parent="Frame/Margin/Content/Header"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="Title" type="Label" parent="Frame/Margin/Content/Header/Heading"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "任务提示"
+
+[node name="Close" type="Button" parent="Frame/Margin/Content/Header"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(44, 36)
+layout_mode = 2
+size_flags_vertical = 0
+tooltip_text = "关闭任务（Esc）"
+accessibility_name = "关闭任务"
+theme_override_font_sizes/font_size = 24
+text = "×"
+
+[node name="Tabs" type="HBoxContainer" parent="Frame/Margin/Content"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Accepted" type="Button" parent="Frame/Margin/Content/Tabs"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(132, 38)
+layout_mode = 2
+toggle_mode = true
+button_pressed = true
+button_group = SubResource("ButtonGroup_tabs")
+text = "已接任务"
+
+[node name="Instances" type="Button" parent="Frame/Margin/Content/Tabs"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(132, 38)
+layout_mode = 2
+toggle_mode = true
+button_group = SubResource("ButtonGroup_tabs")
+text = "副本介绍"
+
+[node name="Columns" type="HBoxContainer" parent="Frame/Margin/Content"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 12
+
+[node name="ListCard" type="PanelContainer" parent="Frame/Margin/Content/Columns"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(258, 0)
+layout_mode = 2
+
+[node name="ListContent" type="VBoxContainer" parent="Frame/Margin/Content/Columns/ListCard"]
+layout_mode = 2
+theme_override_constants/separation = 9
+
+[node name="ListTitle" type="Label" parent="Frame/Margin/Content/Columns/ListCard/ListContent"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 22
+text = "任务列表"
+
+[node name="ListRule" type="HSeparator" parent="Frame/Margin/Content/Columns/ListCard/ListContent"]
+layout_mode = 2
+
+[node name="ListScroll" type="ScrollContainer" parent="Frame/Margin/Content/Columns/ListCard/ListContent"]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+follow_focus = true
+
+[node name="Tasks" type="VBoxContainer" parent="Frame/Margin/Content/Columns/ListCard/ListContent/ListScroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 6
+
+[node name="DetailCard" type="PanelContainer" parent="Frame/Margin/Content/Columns"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="DetailContent" type="VBoxContainer" parent="Frame/Margin/Content/Columns/DetailCard"]
+layout_mode = 2
+theme_override_constants/separation = 9
+
+[node name="DetailTitle" type="Label" parent="Frame/Margin/Content/Columns/DetailCard/DetailContent"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 22
+text = "任务详情"
+
+[node name="DetailRule" type="HSeparator" parent="Frame/Margin/Content/Columns/DetailCard/DetailContent"]
+layout_mode = 2
+
+[node name="DetailScroll" type="ScrollContainer" parent="Frame/Margin/Content/Columns/DetailCard/DetailContent"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="Details" type="Label" parent="Frame/Margin/Content/Columns/DetailCard/DetailContent/DetailScroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 20
+autowrap_mode = 3
+
+[node name="Editor" type="VBoxContainer" parent="Frame/Margin/Content/Columns/DetailCard/DetailContent"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 9
+
+[node name="TaskTitle" type="LineEdit" parent="Frame/Margin/Content/Columns/DetailCard/DetailContent/Editor"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 40)
+layout_mode = 2
+placeholder_text = "任务名称"
+max_length = 32
+
+[node name="TaskDetail" type="TextEdit" parent="Frame/Margin/Content/Columns/DetailCard/DetailContent/Editor"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+placeholder_text = "任务内容（可选）"
+wrap_mode = 1
+
+[node name="EditorActions" type="HBoxContainer" parent="Frame/Margin/Content/Columns/DetailCard/DetailContent/Editor"]
+layout_mode = 2
+alignment = 2
+theme_override_constants/separation = 8
+
+[node name="Cancel" type="Button" parent="Frame/Margin/Content/Columns/DetailCard/DetailContent/Editor/EditorActions"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(94, 38)
+layout_mode = 2
+text = "取消"
+
+[node name="Save" type="Button" parent="Frame/Margin/Content/Columns/DetailCard/DetailContent/Editor/EditorActions"]
+unique_name_in_owner = true
+theme_type_variation = &"PaperPrimary"
+custom_minimum_size = Vector2(94, 38)
+layout_mode = 2
+text = "添加"
+
+[node name="Footer" type="HBoxContainer" parent="Frame/Margin/Content"]
+layout_mode = 2
+
+[node name="Tracking" type="CheckBox" parent="Frame/Margin/Content/Footer"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = "开启任务追踪"
+
+[node name="Add" type="Button" parent="Frame/Margin/Content/Footer"]
+unique_name_in_owner = true
+theme_type_variation = &"PaperPrimary"
+custom_minimum_size = Vector2(144, 40)
+layout_mode = 2
+text = "添加自定义"
