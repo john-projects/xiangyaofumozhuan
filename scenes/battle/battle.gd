@@ -8,6 +8,7 @@
 extends Node2D
 class_name Battle
 
+const EquipmentDrop := preload("res://scenes/effects/equipment_drop.gd")
 const Paper := preload("res://styles/paper_ui.gd")
 const SectVisuals := preload("res://scenes/effects/sect/sect_visuals.gd")
 
@@ -118,6 +119,8 @@ enum State { IDLE, INTRO, TURN_START, COMMAND, TARGET_SELECT, EXECUTE, TURN_END,
 @onready var camera: Camera2D = $Camera2D
 ## 左侧出手顺序条，只调 update_order()/set_current()/clear_current()。
 @onready var turn_order: TurnOrder = $UI/TurnOrder
+@onready var round_number: Label = %RoundNumber
+@onready var _auto_banner: PanelContainer = %AutoBanner
 ## 指令菜单；_ready() 里连它的两个信号，绝不反向让它引用 Battle。
 @onready var command_menu: CommandMenu = $UI/CommandMenu
 ## 信息栏（伤害播报、状态提示），空字符串表示不显示。
@@ -180,6 +183,9 @@ const AUTO_CAST_ATTACK := "@attack"
 # 需要"活人"的地方必须过一遍 _alive() 过滤，不要直接用这两个数组。
 var _players: Array[BattleUnit] = []
 var _enemies: Array[BattleUnit] = []
+## 第一次阵亡时记录抽取结果（含空），敌人复活后再阵亡也只算一次。
+var _enemy_drops: Dictionary[BattleUnit, ItemEquipment] = {}
+var _roll_equipment: Callable
 ## 当前高亮、等待玩家点选的候选目标（只会是敌人）；_begin_target_select() 填，_highlight_targets() 清。
 var _targets: Array[BattleUnit] = []
 ## 键盘目标光标在 _targets 里的下标；鼠标点击/悬停会同步它，两套操作共用同一个"当前目标"。
@@ -191,8 +197,8 @@ var _pending_skill: SkillData = null      # 已经选了技能、正在等玩家
 
 ## 生命周期入口（引擎调用一次）：打开物理点选、连菜单信号、按 auto_start_demo 开战。
 ## 注意 start_battle() 内有 await，_ready() 不会等战斗跑完就返回；本类父级是 Node2D，无需 super._ready()。
-## 战斗内顶部「自动施法中」提示条（运行时创建）。
-var _auto_banner: Control = null
+## 地图切入战斗时，在淡入期间先按巡逻开关显示自动施法提示。
+var awaiting_player_team := false
 ## 左下角常驻消息栏（运行时创建）。
 var _msg_log: MsgLog = null
 ## 上一帧 info_label 的内容（轮询变化用）。
@@ -207,7 +213,7 @@ func _ready() -> void:
 	command_menu.command_selected.connect(_on_command_selected)
 	command_menu.skill_selected.connect(_on_skill_selected)
 
-	_ensure_auto_banner()
+	_refresh_auto_banner()
 	_ensure_msg_log()
 
 	if auto_start_demo:
@@ -235,17 +241,22 @@ func _load_demo(paths: Array) -> Array[UnitStats]:
 ## 开战：清场 → 生成双方单位 → 播 0.6s 开场停顿 → 进第一回合（协程，调用方不 await 也能工作）。
 ## 副作用很重：queue_free 旧单位、关菜单、清顺序条、重建 _players/_enemies、改写 state/round_count。
 ## 任一方为空：push_warning 后回到 IDLE 直接 return，**不发** battle_ended（外部接不到失败通知）。
-func start_battle(players: Array[UnitStats], enemies: Array[UnitStats]) -> void:
+func start_battle(players: Array[UnitStats], enemies: Array[UnitStats],
+		roll_equipment := Callable()) -> void:
 	# 先清干净上一场的残留（重开战斗、编辑器里连点两次都会走到这里）。
 	_clear_units()
+	_roll_equipment = roll_equipment
 	command_menu.close()
 	turn_order.update_order([])
 	state = State.INTRO
 	round_count = 1
+	_set_round(round_count)
 
 	# 参数名与成员变量靠下划线区分（players/enemies vs _players/_enemies），别弄混。
 	_players = _spawn_team(players, player_slots, true)
 	_enemies = _spawn_team(enemies, enemy_slots, false)
+	awaiting_player_team = false
+	_refresh_auto_banner()
 
 	if _players.is_empty() or _enemies.is_empty():
 		# 空数组、全 null、或一个站位 Marker2D 都没有 → 放弃开战。
@@ -271,7 +282,6 @@ func start_battle(players: Array[UnitStats], enemies: Array[UnitStats]) -> void:
 ## 按站位把一队 UnitStats 实例化成 BattleUnit。
 ## 返回：成功生成的单位数组（顺序对应 stats_list 前 N 个）；站位不够时多出来的人不生成并 push_warning。
 ## 坑：必须 add_child() 之后才能 setup()——setup() 会摸 sprite/血条/名字这些 @onready，没进树时是 null。
-	_refresh_auto_banner()   # 队伍此时才生成，提示条要在这里再刷一次
 func _spawn_team(stats_list: Array[UnitStats], slots_root: Node2D, is_player: bool) -> Array[BattleUnit]:
 	var result: Array[BattleUnit] = []
 	var slots := slots_root.get_children()
@@ -330,13 +340,14 @@ func _clear_units() -> void:
 			flame.queue_free()
 	_ghost_flames.clear()
 	for fx in fx_root.get_children():
-		if _is_damage_feedback(fx):
+		if _is_damage_feedback(fx) or fx is EquipmentDrop:
 			fx.queue_free()
 	for unit in _all_units():
 		# 防御性检查：节点可能已被别处释放。
 		if is_instance_valid(unit):
 			unit.queue_free()
 	_players.clear()
+	_enemy_drops.clear()
 	_enemies.clear()
 	_targets.clear()
 	actor = null
@@ -904,7 +915,7 @@ func _perform_skill(caster: BattleUnit, skill: SkillData, targets: Array[BattleU
 	var approaching := skill.melee and victims.size() == 1
 	if approaching:
 		await caster.attack_approach(victims[0])
-	await caster.play_cast()
+	await caster.play_cast(skill.display_name)
 
 	# 多目标（max_targets > 1）或全体技能：走**群体演出**——
 	# 只生成一颗弹体、只播一次大特效，然后所有目标同时结算（雷动九天就是这条路径）。
@@ -1291,7 +1302,7 @@ func _perform_support(caster: BattleUnit, skill: SkillData, targets: Array[Battl
 	caster.start_cooldown(skill)
 	_apply_self_cost(caster, skill)
 	_play_sfx(skill.cast_sfx)
-	await caster.play_cast()
+	await caster.play_cast(skill.display_name)
 	if skill.revive_percent > 0.0:
 		_revive_dead(caster, skill)
 		if skill.buff_all_allies:
@@ -1547,10 +1558,9 @@ func _show_cast(caster: BattleUnit, skill: SkillData) -> void:
 	)
 
 
-## 刷新顶部常驻的回合数（"第 N 回合"里的 N）。
-## 那个面板属于 TurnOrder（跟着头像排一起缩放），所以只转发。
+## 刷新顶部常驻的回合数。
 func _set_round(n: int) -> void:
-	turn_order.set_round(n)
+	round_number.text = str(n)
 
 
 ## 本次命中可能同时有全屏和目标特效，反馈随最长的那一个收尾。
@@ -1731,9 +1741,10 @@ func _shake_camera(amount: float) -> void:
 func _on_unit_died(unit: BattleUnit) -> void:
 	# 用轮转后的队列刷新，否则顺序条会跳回"速度排序"，和玩家看到的"出完手到队尾"对不上。
 	_refresh_turn_order(actor)
-	# 我方阵亡 → 原地化成一团幽火；怪物不倒、不生成任何东西，直接淡出。
-	if is_instance_valid(unit) and unit.is_player:
+	if unit.is_player:
 		_ghost_flames[unit] = _spawn_ghost_flame(unit.global_position)
+	else:
+		_try_enemy_drop(unit)
 	if unit.status_skill_id("no_revive") == "duanhun_xingyin":
 		var marker := Sprite2D.new()
 		marker.texture = SectVisuals.icon(SectVisuals.status_key("no_revive", "duanhun_xingyin"))
@@ -1742,6 +1753,28 @@ func _on_unit_died(unit: BattleUnit) -> void:
 		fx_root.add_child(marker)
 		marker.global_position = unit.global_position - Vector2(0, 38)
 		_revive_markers[unit] = marker
+
+
+## 胜利结算读取已抽中的装备，图标和发到背包的是同一件。
+func equipment_drops() -> Array[ItemEquipment]:
+	var drops: Array[ItemEquipment] = []
+	for item in _enemy_drops.values():
+		if item != null:
+			drops.append(item)
+	return drops
+
+
+func _try_enemy_drop(unit: BattleUnit) -> void:
+	if not _roll_equipment.is_valid() or _enemy_drops.has(unit):
+		return
+	var item := _roll_equipment.call(unit.stats) as ItemEquipment
+	_enemy_drops[unit] = item
+	if item == null or item.item_icon == null:
+		return
+	var effect := EquipmentDrop.new()
+	fx_root.add_child(effect)
+	effect.global_position = unit.global_position
+	effect.play(item)
 
 
 var _revive_markers: Dictionary = {}
@@ -1868,11 +1901,12 @@ func _finish_battle(player_won: bool, reason: String, wait_for_feedback := true)
 		info_label.text = reason
 	if wait_for_feedback:
 		for fx in fx_root.get_children():
-			if is_instance_valid(fx) and not fx.is_queued_for_deletion() and _is_damage_feedback(fx):
+			if not is_instance_valid(fx) or fx.is_queued_for_deletion():
+				continue
+			if _is_damage_feedback(fx) or (player_won and fx is EquipmentDrop):
 				await fx.tree_exited
 	if is_inside_tree() and state == State.FINISHED:
 		battle_ended.emit(player_won)
-	# TODO: 结算（经验 / 掉落 / 回地图）接在这里
 
 
 ## 在单位头顶生成飘字（伤害/Blocked!/防御），播完自毁。
@@ -1928,7 +1962,6 @@ func _unhandled_input(event: InputEvent) -> void:
 	# G：战斗中也能关掉自动巡逻/自动施法
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_G:
 		Global.patrol_on = not Global.patrol_on
-		_ensure_auto_banner()
 		_refresh_auto_banner()
 		get_viewport().set_input_as_handled()
 		return
@@ -1974,67 +2007,8 @@ func _show_damage_feedback(unit: BattleUnit, dealt: float, is_crit: bool) -> voi
 
 # ── 顶部「自动施法中」提示 ──
 
-func _ensure_auto_banner() -> void:
-	if _auto_banner != null:
-		_refresh_auto_banner()
-		return
-	var layer := CanvasLayer.new()
-	layer.name = "AutoBannerLayer"
-	layer.layer = 20
-	add_child(layer)
-
-	# 与地图的巡逻状态共用题牌样式。
-	var panel := Panel.new()
-	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	panel.anchor_left = 0.5
-	panel.anchor_right = 0.5
-	panel.anchor_top = 0.0
-	panel.anchor_bottom = 0.0
-	panel.offset_left = -128.0
-	panel.offset_right = 128.0
-	panel.offset_top = 142.0
-	panel.offset_bottom = 184.0
-
-	panel.theme = Paper.THEME
-	panel.theme_type_variation = &"PaperPlaque"
-
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.set_anchors_preset(Control.PRESET_FULL_RECT)
-	row.add_theme_constant_override("separation", 8)
-	panel.add_child(row)
-
-	var dot := Panel.new()
-	dot.custom_minimum_size = Vector2(10, 10)
-	dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var dot_box := StyleBoxFlat.new()
-	dot_box.bg_color = Color(0.55, 1.00, 0.85)
-	dot_box.set_corner_radius_all(5)
-	dot.add_theme_stylebox_override("panel", dot_box)
-	row.add_child(dot)
-
-	var label := Label.new()
-	label.text = "自动施法中"
-	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	label.add_theme_font_size_override("font_size", 19)
-	label.add_theme_color_override("font_color", Color(0.85, 1.0, 0.95))
-	row.add_child(label)
-
-	layer.add_child(panel)
-	_auto_banner = panel
-	_refresh_auto_banner()
-
-
 func _refresh_auto_banner() -> void:
-	if _auto_banner == null:
-		return
-	var on := _has_auto_cast_plan() and Global.patrol_on
-	_auto_banner.visible = on
-	if on:
-		_auto_banner.modulate.a = 1.0
+	_auto_banner.visible = Global.patrol_on and (awaiting_player_team or _has_auto_cast_plan())
 
 
 ## 本场战斗里有没有任何单位带施法计划。
@@ -2077,6 +2051,7 @@ func _ensure_msg_log() -> void:
 	# 用 Global 上那份全局消息栏，跨场景不丢
 	Global._ensure_msg_log()
 	_msg_log = Global.msg_log
+	turn_order.dock_above_message_log(_msg_log)
 
 
 ## 战斗里的提示都写在 info_label 上；这里轮询它的变化，同步到消息栏。

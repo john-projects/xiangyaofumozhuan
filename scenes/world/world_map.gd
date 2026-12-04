@@ -107,6 +107,12 @@ const BAG_PANEL_SCENE := preload("res://scenes/ui/bag_panel/bag_panel.tscn")
 ## 角色属性面板（操作菜单的「角色属性」或地图上按 C）。见 scenes/ui/stats_panel/。
 const STATS_PANEL_SCENE := preload("res://scenes/ui/stats_panel/stats_panel.tscn")
 const QUEST_PANEL_SCENE := preload("res://scenes/ui/quest_panel/quest_panel.tscn")
+const MAP_PANEL_KEYS := {
+	KEY_K: &"skills",
+	KEY_T: &"party",
+	KEY_Q: &"quests",
+	KEY_Z: &"auto_cast",
+}
 ## 拍地图截图（战斗背景）时最多等多少帧 frame_post_draw；headless / 最小化时渲染不推进，超时就放弃。
 const PHOTO_WAIT_FRAMES := 20
 ## 对话卷轴锚定屏幕底边，选项内容太多时在面板内滚动。
@@ -162,6 +168,7 @@ const COMPANION_FOLLOW_SPEED := 12.0
 @export var result_toast_time := 3.0
 ## 普通「一行弹窗」停留时间（秒）：扫一眼就走，不打断操作。
 const TOAST_TIME := UiToast.HOLD
+const REWARD_TOAST_OPACITY := 0.80
 ## 弹窗条的宽度上限（像素）。底板按内容收缩，超过这个宽度才换行。
 const TOAST_WIDTH := 720.0
 ## 弹窗淡出动画时长（秒）。
@@ -194,6 +201,7 @@ var _companion_stuck: Array[float] = []
 var _last_trail_pos := Vector2.INF
 ## 顶部要飘的结算文案（例如"战斗胜利！获得 40 金币"）。空字符串 = 不显示。
 var _result := ""
+var _result_is_battle_reward := false
 ## "我是从哪张图走过来的"（地图 id）。用来决定在目标图里出生在哪个 NPC 旁边，双向传送不迷路。
 var _from_map_id := ""
 ## map_id → 地图显示名 的字典，由 GameRoot 传入，用于把目的地 id 翻译成按钮上的中文。
@@ -337,10 +345,11 @@ var _leader_key := ""
 ##   p_map_names map_id → 显示名；p_from_map_id 从哪张图来（决定出生点）。
 ## 副作用：只写私有字段，不 emit 信号、不碰 Global、不建节点。
 func setup(p_map: MapData, p_party: Array[UnitStats], result_text: String,
-		p_map_names: Dictionary, p_from_map_id := "") -> void:
+		p_map_names: Dictionary, p_from_map_id := "", result_is_battle_reward := false) -> void:
 	_map = p_map
 	_party = p_party
 	_result = result_text
+	_result_is_battle_reward = result_is_battle_reward
 	_map_names = p_map_names
 	_from_map_id = p_from_map_id
 
@@ -473,27 +482,28 @@ func _anchor_sprite_feet(sprite: Sprite2D) -> void:
 func _show_result() -> void:
 	if _result.is_empty():
 		return
-	show_toast(_result, result_toast_time)
+	show_toast(_result, result_toast_time, REWARD_TOAST_OPACITY if _result_is_battle_reward else 1.0)
 
 
 ## 推一条或多条「一行弹窗」提示，屏幕中央居中、往下排。
 ## 参数 message 可用 \n 分多条（每条一个弹窗）；seconds 停留秒数（默认 TOAST_TIME）。
-func show_toast(message: String, seconds := TOAST_TIME) -> void:
+func show_toast(message: String, seconds := TOAST_TIME, background_opacity := 1.0) -> void:
 	if message.strip_edges().is_empty() or toast_stack == null:
 		return
 	for line in message.split("\n"):
 		var text := line.strip_edges()
 		if text.is_empty():
 			continue
-		_add_toast_line(text, seconds)
+		_add_toast_line(text, seconds, background_opacity)
 		_push_msg_log(text)          # 同时留一条在左下角消息栏
 
 
 ## 加一条弹窗，seconds 秒后淡出移除。
 ## 外观与时长统一走 UiToast（团体面板用的是同一套，两处长得一模一样）。
 ## 坑：await 期间可能已换地图（本节点被 queue_free），所以每次都要 is_instance_valid。
-func _add_toast_line(text: String, seconds: float) -> void:
+func _add_toast_line(text: String, seconds: float, background_opacity: float) -> void:
 	var box := UiToast.make_box(text)
+	box.self_modulate.a = background_opacity
 	toast_stack.add_child(box)
 	_layout_toast_stack()
 	await get_tree().create_timer(seconds).timeout
@@ -1368,6 +1378,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			return
 
+	var shortcut := _map_panel_shortcut(event)
 	if _shop_open:
 		# 交易窗口：方格货架的 WASD 交给 MerchantPanel（Global.grid_nav），这里只接 Esc / B / E。
 		# Esc = 先关确认框、再关整个交易；B = 收摊（顺手的背包一起收）；E = 按下焦点那一格。
@@ -1391,6 +1402,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif event.is_action_pressed("ui_cancel") or _is_stats_key(event):
 			_close_stats()
 			get_viewport().set_input_as_handled()
+		elif shortcut == &"skills":
+			_stats_panel.toggle_skill_panel()
+			get_viewport().set_input_as_handled()
 		elif _is_bag_key(event):
 			_toggle_bag_with_stats()
 			get_viewport().set_input_as_handled()
@@ -1406,6 +1420,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif _is_stats_key(event):
 			_open_stats()          # 背包开着时按 C：属性面板叠在旁边，并对齐到同一个人
 			get_viewport().set_input_as_handled()
+		elif shortcut == &"skills":
+			_open_stats(false, true)
+			get_viewport().set_input_as_handled()
 		return
 
 	if _party_open:
@@ -1417,7 +1434,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 
 	if _party_lineup != null and _party_lineup.visible:
-		if event.is_action_pressed("ui_cancel"):
+		if event.is_action_pressed("ui_cancel") or shortcut == &"party":
 			_close_party_lineup()
 			get_viewport().set_input_as_handled()
 		elif _overlay_nav(event):
@@ -1425,7 +1442,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 
 	if _auto_cast_panel != null and _auto_cast_panel.visible:
-		if event.is_action_pressed("ui_cancel"):
+		if event.is_action_pressed("ui_cancel") or shortcut == &"auto_cast":
 			_back_from_auto_cast_panel()
 			get_viewport().set_input_as_handled()
 		elif _overlay_nav(event):
@@ -1437,7 +1454,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			_quest_panel.go_back()
 			get_viewport().set_input_as_handled()
 		elif not _quest_panel.is_editing():
-			if _is_interact_event(event):
+			if shortcut == &"quests":
+				_quest_panel.go_back()
+				get_viewport().set_input_as_handled()
+			elif _is_interact_event(event):
 				_quest_panel.activate_focused()
 				get_viewport().set_input_as_handled()
 			elif _overlay_nav(event):
@@ -1476,6 +1496,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 
+	if shortcut != &"":
+		_on_map_shortcut(shortcut)
+		get_viewport().set_input_as_handled()
+		return
+
 	if _nearest != null and _is_interact_event(event):
 		_open_panel(_nearest)
 		get_viewport().set_input_as_handled()
@@ -1492,6 +1517,13 @@ func _is_bag_key(event: InputEvent) -> bool:
 func _is_stats_key(event: InputEvent) -> bool:
 	return event is InputEventKey and event.pressed and not event.echo \
 		and event.keycode == KEY_C
+
+
+func _map_panel_shortcut(event: InputEvent) -> StringName:
+	if event is InputEventKey and event.pressed and not event.echo \
+			and not (event.ctrl_pressed or event.alt_pressed or event.meta_pressed):
+		return MAP_PANEL_KEYS.get(event.keycode, &"")
+	return &""
 
 
 ## 支持"配了 interact 动作就用它"，没配则用 E / Enter。实现在 Global，主菜单共用。
@@ -1627,16 +1659,18 @@ func _close_bag() -> void:
 
 ## 打开角色属性面板。参数 from_menu 语义同 _open_bag（关掉时退回菜单）。
 ## C 只打开属性面板，若背包已经打开则同步展示的角色。
-func _open_stats(from_menu := false, skills_only := false) -> void:
+func _open_stats(from_menu := false, with_skills := false) -> void:
 	_stats_open = true
 	_stats_from_menu = from_menu
 	if from_menu:
 		_pause_menu.hide()
 		_menu_open = false        # 菜单确实不显示了，状态位要跟着诚实（关闭时由 _close_stats 再弹回来）
-	_stats_panel.show_stats(_party, skills_only)
+	_stats_panel.show_stats(_party)
 	if _bag_open:
 		# 背包先开着的话，属性面板跟着它看同一个人
 		_stats_panel.show_character(_bag_panel.current_character())
+	if with_skills:
+		_stats_panel.toggle_skill_panel(false)
 	_set_focus_ring(_combined_ring())
 
 
@@ -1699,9 +1733,6 @@ func _on_stats_points_spent() -> void:
 
 
 func _on_stats_skill_panel_changed() -> void:
-	if _stats_open and not _stats_panel.panel.visible and not _stats_panel.is_skill_panel_open():
-		_close_stats()
-		return
 	_set_focus_ring(_combined_ring(), false)
 	if _bag_open:
 		_bag_panel.refresh_coins()

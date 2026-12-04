@@ -48,7 +48,7 @@ enum EquipType{
 
 
 ## 品质显示顺序与 Global.UpgradeTier 一致。
-const TIER_NAMES := ["普通", "精良", "优秀", "史诗", "传说"]
+const TIER_NAMES := ["普通", "精良", "优秀", "传说", "史诗"]
 const TIER_COLORS := [
 	Color("#ffffff"), Color("#0070dd"), Color("#a335ee"), Color("#ff2e4c"), Color("#ff8000"),
 ]

@@ -21,7 +21,7 @@ const ENEMY_MARK := Color("#a34f45")
 const NEXT_ARROW := Paper.VERMILION
 ## 阵亡单位整体透明度。阵亡的已从队列剔除，这里只是兜底。
 const DEAD_ALPHA := 0.3
-## 「本轮 / 下一轮」分隔线的颜色：暗金，和回合数那排字同色系但更淡（不抢头像）。
+## 「本轮 / 下一轮」分隔线的颜色。
 const DIVIDER_COLOR := Paper.SOFT_INK
 
 # ── 节点引用与运行时状态 ──
@@ -29,11 +29,11 @@ const DIVIDER_COLOR := Paper.SOFT_INK
 ## 头像容器（%Icons），由 _rebuild() 动态增删子节点。
 @onready var icons: HBoxContainer = %Icons
 @onready var content: VBoxContainer = $VBox
-## 顶部常驻的回合数字（"第 N 回合"里的 N，红色）。
-@onready var round_number: Label = %RoundNumber
+## VBox 四周的内边距总和。
+const CONTENT_PADDING := Vector2(34.0, 16.0)
+const MESSAGE_LOG_GAP := 8.0
 
-## 面板左右内缩（VBox 的左右 offset 之和）—— 算自适应宽度时要加回来。
-const H_PADDING := 34.0
+var _message_log: Control
 
 ## 单位队列（引用，不是拷贝）。弱类型 Array 才能直接接收 Array[BattleUnit]，代价是无静态类型检查。
 var _queue: Array = []
@@ -46,9 +46,12 @@ var _next_round_first: BattleUnit
 
 func _ready() -> void:
 	Paper.UiSkin.changed().connect(_rebuild)
-	Paper.bind(round_number, func():
-		var ink := Paper.tone(Paper.VERMILION) if Paper.UiSkin.is_ink() else Color(0.54, 0.27, 0.20)
-		round_number.add_theme_color_override("font_color", ink))
+
+
+func dock_above_message_log(log: Control) -> void:
+	_message_log = log
+	_message_log.item_rect_changed.connect(_fit_layout)
+	_fit_layout.call_deferred()
 
 
 ## 更新整条顺序（每回合和有人阵亡时由 Battle 调）。units 已按速度排好，本组件不排序。
@@ -113,25 +116,18 @@ func _rebuild() -> void:
 			icons.add_child(_make_round_divider())
 		# `unit == _current` 是引用比较，判断"这个是不是当前出手的人"。
 		icons.add_child(_make_icon(ordered[i], ordered[i] == _current))
-	# 右侧锚点固定，队列变长时向左展开。
-	# 必须延后一帧：_make_icon 刚 add_child，容器的最小尺寸这一帧还没算完。
-	_fit_width.call_deferred()
+	# 等头像容器算完最小尺寸，再向右调整宽度。
+	_fit_layout.call_deferred()
 
 
-## 固定与右侧伤害统计的间距，随头像数量调整宽度。
-func _fit_width() -> void:
-	if icons == null:
-		return
-	var w := content.get_combined_minimum_size().x + H_PADDING
-	offset_left = offset_right - w
-
-
-## 刷新顶部常驻的回合数（"第 N 回合"里的 N）。
-## 文案拆成三段 Label 是为了给数字单独上红色；加粗用"描边和文字同色"伪造
-## （富文本的 [b] 在项目这套没有粗体字重的字体上不会生效）。
-func set_round(n: int) -> void:
-	if round_number != null:
-		round_number.text = str(n)
+func _fit_layout() -> void:
+	var minimum := content.get_combined_minimum_size() + CONTENT_PADDING
+	if is_instance_valid(_message_log):
+		var log_rect := _message_log.get_global_rect()
+		offset_left = log_rect.position.x
+		offset_bottom = log_rect.position.y - get_viewport_rect().end.y - MESSAGE_LOG_GAP
+	offset_right = offset_left + minimum.x
+	offset_top = offset_bottom - minimum.y
 
 
 func show_sect_priority(unit: BattleUnit) -> void:
@@ -163,7 +159,8 @@ func _make_round_divider() -> Control:
 	box.add_theme_constant_override("separation", 2)
 
 	var line := ColorRect.new()
-	line.custom_minimum_size = Vector2(3, 38)
+	# 竖线加上间距和「下轮」文字，与头像行同高。
+	line.custom_minimum_size = Vector2(3, 32)
 	line.color = Paper.tone(DIVIDER_COLOR)
 	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	line.size_flags_horizontal = Control.SIZE_SHRINK_CENTER

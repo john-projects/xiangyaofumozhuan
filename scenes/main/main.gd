@@ -105,10 +105,10 @@ const EXP_QUAD := 0.42
 const LEVEL_GROWTH_PER_LEVEL := 0.0
 ## 每场胜利经验 = exp_reward_per_map × 难度 + exp_per_enemy × 敌人数（默认 120/20）。
 @export var exp_reward_per_map := 120
-## 每场胜利掉落装备的概率（0~1）。
+## 每只怪的默认装备掉落概率（0~1），胜利后统一发放。
 @export var drop_chance := 0.35
-## 品质权重：下标就是 item_tier（0 白 / 1 蓝 / 2 紫 / 3 红 / 4 橙）。
-## 越大越容易出，品质越高权重越小。
+## 装备掉落判定通过后按品质加权抽取（0 普通 / 1 精良 / 2 优秀 / 3 传说 / 4 史诗）。
+## 默认总权重为 100，其中红色传说占 7%、橙色史诗占 3%。
 @export var drop_tier_weights: Array[int] = [50, 25, 15, 7, 3]
 @export var exp_per_enemy := 20
 
@@ -218,8 +218,6 @@ var _swapping := false
 var _last_result := ""
 ## 本场敌人数；结算时敌人队伍已释放，经验要按数量算，故进战斗时先存。
 var _last_enemy_count := 0
-## 本场实际出场的敌人（按出场顺序）。结算时逐只掷掉落，而不是整场只掷一次。
-var _last_enemies: Array[UnitStats] = []
 ## 每图离开时的归一化位置（map_id → Vector2）；show_map(restore_position=true) 时赋给 spawn_override。
 var _map_positions: Dictionary = {}
 ## 离开地图进战斗时的整队脚点和跟随轨迹，结算回图时消费一次。
@@ -749,7 +747,7 @@ func show_map(result_text := "", from_map_id := "", restore_position := false) -
 		world.ready.connect(world.set_process.bind(false), CONNECT_ONE_SHOT)
 	world.auto_cast_plan = auto_cast_plan
 	world.deployed = deployed      # 上阵名单（引用语义；队伍管理面板要按它显示"上阵/下阵"）
-	world.setup(map, party, result_text, _map_names(), from_map_id)
+	world.setup(map, party, result_text, _map_names(), from_map_id, restore_position)
 	world.battle_requested.connect(enter_battle)
 	world.travel_requested.connect(travel_to)
 	world.back_to_title_requested.connect(show_title)
@@ -824,8 +822,6 @@ func enter_battle(from_patrol := false) -> void:
 		push_warning("GameRoot: 敌人池是空的 —— 给地图资源或 GameRoot.enemy_pool 填敌人")
 		return
 	_last_enemy_count = enemies.size()      # 结算时按"打了几个"给经验（见 exp_reward）
-	_last_enemies.clear()
-	_last_enemies.assign(enemies)           # 掉落要逐只掷，存一份出场名单
 
 	# 战斗背景 = 当前地图的截图（隐藏 NPC/玩家/UI 后拍，Battle 里再压一层暗色蒙层）。
 	# 必须在 _swap 淡出之前拍：那时地图还是可见的、fade 还是透明的。
@@ -836,11 +832,13 @@ func enter_battle(from_patrol := false) -> void:
 		_remember_position()
 		_battle_formation = world.capture_party_formation()
 		world.set_process(false)
+	var battle_map := get_map(current_map_id)
 	var backdrop := await _capture_battle_backdrop()
 
 	var battle := BATTLE_SCENE.instantiate() as Battle
 	battle.auto_start_demo = false          # ★ 必须在 add_child 之前
-	battle.battle_ended.connect(_on_battle_ended)
+	battle.awaiting_player_team = true
+	battle.battle_ended.connect(_on_battle_ended.bind(battle))
 	battle.set_backdrop(backdrop)           # 也必须早于 add_child（_ready 里就要用）
 	await _swap(battle, world_root)
 	if not is_instance_valid(battle) or battle.is_queued_for_deletion():
@@ -848,7 +846,8 @@ func enter_battle(from_patrol := false) -> void:
 		in_battle = false
 		return
 	# 自动施法只看全局开关：巡逻中就带施法计划（from_patrol 也兼容）
-	battle.start_battle(_make_player_team(from_patrol or Global.patrol_on), enemies)
+	battle.start_battle(_make_player_team(from_patrol or Global.patrol_on), enemies,
+		_roll_battle_equipment.bind(battle_map))
 
 
 ## 战斗背景截图的宽度上限（像素）。背景不需要高清：缩到这个宽度再由 TextureRect 拉伸，
@@ -875,9 +874,7 @@ func _capture_battle_backdrop() -> Texture2D:
 ## 战斗结束：胜利加银两、按上阵成员发经验；失败只写文案；随后回地图原地。
 ## 不直接清 Battle：show_map→_swap 先 fade_out，_clear_screens 发生在信号返回后，避免在自身回调里 free 自己。
 ## ⚠ Battle 侧对 battle_ended 只发一次，这里不会重复发奖。
-func _on_battle_ended(player_won: bool) -> void:
-	var map := get_map(current_map_id)
-
+func _on_battle_ended(player_won: bool, battle: Battle) -> void:
 	if player_won:
 		var reward := coin_reward_per_map * map_difficulty()
 		Global.coins += reward
@@ -901,27 +898,14 @@ func _on_battle_ended(player_won: bool) -> void:
 				if member != null:
 					lines.append("[绿色]%s[/绿色] 获得 [金色]经验 %d[/金色]" % [member.name, exp_gain])
 		lines.append_array(gained_lines)
-		# 掉落：**每只怪单独掷**。怪物 .tres 里配了 drop_chance 就用它，否则用全局默认。
-		if map != null and map.battle_enabled:
-			var rolls: Array[UnitStats] = []
-			rolls.assign(_last_enemies)
-			if rolls.is_empty():
-				rolls.append(null)      # 兜底：没有名单时按一次全局概率
-			for enemy in rolls:
-				var chance := drop_chance
-				if enemy != null and enemy.drop_chance >= 0.0:
-					chance = enemy.drop_chance
-				var drop := roll_drop_equipment(map.map_level, chance)
-				if drop == null:
-					continue
-				Global.equipped_weapons.append(drop)
-				lines.append("获得装备 %s" % _colored_equipment_name(drop))
+		for drop in battle.equipment_drops():
+			Global.equipped_weapons.append(drop)
+			lines.append("获得装备 %s" % _colored_equipment_name(drop))
 		_last_result = "\n".join(lines)
 	else:
 		# 失败文案统一由 Battle._finish_battle 发过一条，这里不再重复（原来会多出一条带地图名的）
 		_last_result = ""
 	in_battle = false
-	_last_enemies.clear()
 	show_map(_last_result, "", true)         # 回到地图上原来的位置
 
 
@@ -1287,7 +1271,7 @@ static func roll_equipment(item: ItemBase) -> ItemBase:
 	var rare_fields := ["crit_chance", "crit_damage_bonus", "dodge", "block_value",
 			"crit_resist", "crit_damage_resist", "seal_hit", "seal_resist", "healing",
 			"health_pct", "defense_pct", "speed_pct", "physical_pct", "spell_pct"]
-	# 条数由品质决定：紫 1 / 粉 2 / 橙 3（白蓝 0），不看存下来的值
+	# 稀有词条数：优秀 1 / 传说 2 / 史诗 3（普通、精良 0）。
 	var count := maxi(0, int(copy.item_tier) - 1)
 	for key in rare_fields:
 		copy.set(key, 0.0 if key.contains("pct") or key in
@@ -2131,6 +2115,12 @@ const DROP_TYPE_DIRS := [
 	"sword", "blade", "fan", "spear", "staff", "claw",
 	"helmet", "armor", "belt", "shoes", "necklace", "ring", "earring",
 ]
+
+
+func _roll_battle_equipment(enemy: UnitStats, map: MapData) -> ItemEquipment:
+	if map == null or not map.battle_enabled:
+		return null
+	return roll_drop_equipment(map.map_level, enemy.drop_chance)
 
 
 ## 每只怪掷一次（chance < 0 时退回全局 drop_chance）。地图等级向下取到最近的 10 级装备档位。

@@ -160,7 +160,8 @@ static func add_portrait_wash(frame: Control) -> void:
 	wash.offset_bottom = -3
 
 
-static func style_docked_tabs(buttons: Array[Button], selected: Button, dock_side := SIDE_LEFT, seam_inset := -1.0) -> void:
+static func style_docked_tabs(buttons: Array[Button], selected: Button, dock_side := SIDE_LEFT,
+		seam_inset := -1.0, top_padding := 4.0) -> void:
 	# 页签底色跟随已显示的页面，按住鼠标时保持当前轮廓。
 	var active := StyleBoxEmpty.new()
 	var normal := THEME.get_stylebox(&"normal", &"Button")
@@ -168,8 +169,8 @@ static func style_docked_tabs(buttons: Array[Button], selected: Button, dock_sid
 		active.set_content_margin(side, normal.get_margin(side))
 	var above := dock_side == SIDE_TOP
 	if above:
-		active.content_margin_left = 4.0
-		active.content_margin_right = 4.0
+		active.content_margin_left = top_padding
+		active.content_margin_right = top_padding
 	var focus := StyleBoxEmpty.new()
 	var inset := _docked_frame_inset() if seam_inset < 0.0 else seam_inset
 	for state in [&"normal", &"hover"]:
@@ -198,6 +199,31 @@ static func style_docked_tabs(buttons: Array[Button], selected: Button, dock_sid
 		tab.add_theme_color_override("font_focus_color", tone(VERMILION))
 		tab.add_theme_color_override("font_pressed_color", tone(INK))
 		tab.add_theme_color_override("font_hover_pressed_color", tone(INK))
+
+
+## axes 将页签的方向转到左侧，join_edge 是内容区接缝在转换后的坐标。
+static func docked_tab_outline(tab: Rect2, axes: Transform2D, join_edge := 0.0) -> PackedVector2Array:
+	var origin := axes * tab.position
+	var edge := origin + axes * tab.size
+	var corner := 7.0
+	# 与内容区重叠 1 像素，合并时保留一个连续轮廓。
+	return axes * PackedVector2Array([
+		Vector2(join_edge + 1.0, origin.y), Vector2(origin.x + corner, origin.y),
+		Vector2(origin.x + 2.0, origin.y + 2.0),
+		Vector2(origin.x, origin.y + corner), Vector2(origin.x, edge.y - corner),
+		Vector2(origin.x + 2.0, edge.y - 2.0),
+		Vector2(origin.x + corner, edge.y), Vector2(join_edge + 1.0, edge.y),
+	])
+
+
+static func draw_docked_outline(surface: CanvasItem, outline: PackedVector2Array) -> void:
+	var path := outline.duplicate()
+	path.append(path[0])
+	var ink := UiSkin.is_ink()
+	var edge := Color("#4a6573") if ink else Color("#795939")
+	var highlight := Color("#8ea4af") if ink else Color("#b49060")
+	surface.draw_polyline(path, edge, 3.5, true)
+	surface.draw_polyline(path, highlight, 1.5, true)
 
 
 static func _docked_frame_inset() -> float:

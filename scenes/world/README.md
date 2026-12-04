@@ -417,7 +417,7 @@ func _ready() -> void:
 - **装备数据**：每件是 `ItemEquipment`（`resources/items/equipment/item_equipment.gd`），
   字段 `equip_type`（穿哪个栏位）+ `attack / defense / health / crit_chance / speed / block_chance`；
   图标在 `assets/sprites/equipment/<类型>/<类型>_0N.png`。属性是**随机生成后烘进 .tres** 的
-  （固定种子生成，同一件每次打开都一样；主属性保证随品质递增，不会出现"传说不如史诗"）；
+  （固定种子生成，同一件每次打开都一样；主属性保证随品质递增，不会出现"史诗不如传说"）；
   ⚠ 这些数值目前**只展示、还没参与战斗结算**（战斗读 `UnitStats`），接加成时按同一口径直接加即可；
 - **交互方式**：按 `E` **直接打开商人面板**（`scenes/ui/merchant_panel/`），不经过那个
   **底部对话面板**（方格货架铺不下）。所以 `WorldMap._open_panel()` 在最开头就把
@@ -565,9 +565,8 @@ func _ready() -> void:
     两者互补，所以"背包里没有 = 队伍里某个人身上穿着"，**卖出前要先脱**；
     背包界面用 `◀` / `▶` 切到谁，6 个装备栏就显示谁的那一套（`BagPanel.current_character()`），
     换上/脱下也只动这个人；角色离队时装备留在他名下（重新招募会看到原来的装备）；
-  - **现在有什么**：26 件 `ItemEquipment`（`resources/items/equipment/`，图标在
-    `assets/sprites/equipment/`），六类各 4~5 件、按 `COMMON → LEGENDARY` 分档，
-    属性是随机生成后烘进 .tres 的（攻击/防御/生命/暴击/速度/格挡，口径同 `UnitStats`）；
+  - **现在有什么**：0 到 100 级共 11 套，每套 13 个部位、5 档品质，共 715 件装备。
+    品质从低到高为普通、精良、优秀、传说（红）、史诗（橙）。详见 [装备体系文档](../../docs/装备文档.md)。
   - **以后加新装备类型**：① 在 `ItemBase.EquipType` **末尾**追加成员；
     ② 在 `equip_type_name()` 补中文名；③ 在 `BagPanel.EQUIP_LAYOUT` 里摆进某格；
     ④ 新装备继承 `ItemBase` 并把 `equip_type` 设成那个类型（或在子类里重写

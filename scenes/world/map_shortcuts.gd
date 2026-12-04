@@ -10,10 +10,10 @@ const SKILLS_ICON := preload("res://assets/ui/map_shortcut_skills.png")
 const SHORTCUTS := [
 	[&"bag", "背包", "打开背包（B）", 0],
 	[&"stats", "角色属性", "打开角色属性（C）", ATTRIBUTES_ICON],
-	[&"skills", "技能", "打开技能面板", SKILLS_ICON],
-	[&"quests", "任务", "打开任务面板", 1],
-	[&"party", "队伍", "打开队伍列表", 2],
-	[&"auto_cast", "自动", "设置自动施法", 3],
+	[&"skills", "技能", "打开技能面板（K）", SKILLS_ICON],
+	[&"quests", "任务", "打开任务面板（Q）", 1],
+	[&"party", "队伍", "打开队伍列表（T）", 2],
+	[&"auto_cast", "自动", "设置自动施法（Z）", 3],
 	[&"skin", "皮肤", "切换界面皮肤", 4],
 	[&"system", "系统", "打开系统菜单（Esc）", 5],
 ]

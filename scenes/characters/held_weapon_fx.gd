@@ -3,7 +3,7 @@ extends RefCounted
 ##   ① 外发光 + 呼吸 + 流光（shader）
 ##   ② 5 帧光环（AnimatedSprite2D）
 ##   ③ 飘散粒子（GPUParticles2D）
-## 全部按装备品质（item_tier 0~4）分级，白装无光效。
+## 流光限史诗、传说，尖部闪光限史诗。
 ##
 ## 用法（world_map / battle_unit 里）：
 ##   HeldWeaponFx.apply(sprite, item.item_tier)
@@ -62,6 +62,8 @@ static func apply(sprite: Sprite2D, tier: int, item_ref = null) -> void:
 	# Animation and quality effects are independent layers.
 	_apply_anim(sprite, anim_path(item_ref))
 	var t := clampi(tier, 0, TIER_FX.size() - 1)
+	var show_sweep := t == Global.UpgradeTier.LEGENDARY or t == Global.UpgradeTier.MYTHIC
+	var show_tip_flash := t == Global.UpgradeTier.MYTHIC
 	var cfg: Dictionary = TIER_FX[t]
 	var weapon_type := int(item_ref.weapon_type) if item_ref != null else 0
 	# 昆仑及后续八档已有动画光效，降低额外光环与散射粒子。
@@ -71,7 +73,7 @@ static func apply(sprite: Sprite2D, tier: int, item_ref = null) -> void:
 		cfg["strength"] = float(cfg["strength"]) * 0.60
 		cfg["amount"] = roundi(float(cfg["amount"]) * 0.35)
 		cfg["halo_alpha"] = 0.32
-	# 白装扇、爪也有专属流光，但仍不挂通用品质光环。
+	# 白装扇、爪保留柔和描边。
 	if t == 0 and (weapon_type == 3 or weapon_type == 6):
 		cfg = cfg.duplicate()
 		cfg["strength"] = 0.42
@@ -95,23 +97,24 @@ static func apply(sprite: Sprite2D, tier: int, item_ref = null) -> void:
 			# 静态立绘里武器只有 ~87px，外发光宽度要小
 			mat.set_shader_parameter("glow_width", 0.005 + 0.002 * strength)
 			mat.set_shader_parameter("pulse_speed", 1.2 + 0.7 * float(cfg["speed"]))
-			mat.set_shader_parameter("sweep_speed", 0.0 if t <= 1 else 0.35 + 0.22 * float(cfg["speed"]))
+			mat.set_shader_parameter("sweep_speed", 0.35 + 0.22 * float(cfg["speed"]) if show_sweep else 0.0)
 			mat.set_shader_parameter("sweep_strength", 0.85 if subdued_spear else 1.5)
+			mat.set_shader_parameter("tip_flash_enabled", show_tip_flash)
 
 	var active_anim := host.get_node_or_null("WeaponAnim") as AnimatedSprite2D
 	if active_anim != null:
 		active_anim.material = sprite.material
-	_apply_weapon_fx(sprite, t, cfg, weapon_type)
+	_apply_weapon_fx(sprite, cfg, weapon_type, show_tip_flash)
 	_align_weapon_bottom(sprite, weapon_type)
 
 
-static func _apply_weapon_fx(sprite: Sprite2D, tier: int, cfg: Dictionary, weapon_type: int) -> void:
+static func _apply_weapon_fx(sprite: Sprite2D, cfg: Dictionary, weapon_type: int, show_tip_flash: bool) -> void:
 	var host := sprite.get_parent()
 	if host == null:
 		return
 	var layout := {}
 	var compact := weapon_type == 3 or weapon_type == 6
-	if tier > 0 or compact:
+	if float(cfg["strength"]) > 0.0:
 		var visual: Node2D = sprite
 		var texture := sprite.texture
 		var origin := sprite.get_rect().position
@@ -146,7 +149,7 @@ static func _apply_weapon_fx(sprite: Sprite2D, tier: int, cfg: Dictionary, weapo
 					axis.length() * 0.42, minf(size.x, size.y) * 0.18),
 				"compact": compact,
 			}
-	_apply_frames(host, cfg, layout if tier > 0 else {})
+	_apply_frames(host, cfg, layout if show_tip_flash else {})
 	_apply_particles(host, cfg, layout)
 
 
@@ -159,11 +162,13 @@ static func _configure_style(visual: Node2D, origin: Vector2, texture_size: Vect
 	material.set_shader_parameter("style_mode", style)
 	material.set_shader_parameter("style_origin", origin)
 	material.set_shader_parameter("style_size", texture_size)
-	_set_style_clock(visual, material, base_texture, style)
-	if style == 0:
+	if style != 0:
+		material.set_shader_parameter("glow_strength", float(cfg["strength"]) * 0.48)
+	var animated_style := style if float(material.get_shader_parameter("sweep_speed")) > 0.001 else 0
+	_set_style_clock(visual, material, base_texture, animated_style)
+	if animated_style == 0:
 		return
 	material.set_shader_parameter("style_phase", float(visual.get_instance_id() % 29) / 29.0)
-	material.set_shader_parameter("glow_strength", float(cfg["strength"]) * 0.48)
 	var index := -1
 	if base_texture != null and base_texture.resource_path.begins_with("res://assets/sprites/weapons_held/"):
 		index = int(base_texture.resource_path.get_file().get_basename()) - 1

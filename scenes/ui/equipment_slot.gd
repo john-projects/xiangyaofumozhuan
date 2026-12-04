@@ -75,6 +75,18 @@ static func outline(border: Color, bottom_margin: float = QUALITY_BORDER_WIDTH) 
 	return box
 
 
+static func grid_frame() -> StyleBoxFlat:
+	var border := style(Paper.EDGE, Color.TRANSPARENT)
+	border.draw_center = false
+	border.content_margin_left = 0.0
+	border.content_margin_right = 0.0
+	border.content_margin_top = 4.0
+	border.content_margin_bottom = 4.0
+	border.expand_margin_left = 4.0
+	border.expand_margin_right = 4.0
+	return border
+
+
 static func style(border: Color, background: Color, border_width := 2) -> StyleBoxFlat:
 	var box := StyleBoxFlat.new()
 	box.bg_color = Paper.tone(background)

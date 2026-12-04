@@ -100,6 +100,7 @@ var _rows: Dictionary = {}
 var _summary: Label = null
 ## 鼠标当前停在哪一行的角色名（"" = 没停在任何行上）。
 var _hovered := ""
+var _panel_inlay: StyleBoxTexture
 
 
 ## 生命周期：两组页签各建一个 ButtonGroup（互斥），挂到 Global 的统计变化信号上，再画一次。
@@ -135,6 +136,14 @@ func _refresh_skin() -> void:
 	outer_style.set_border_width_all(2)
 	outer_style.set_corner_radius_all(7)
 	_outer_frame.add_theme_stylebox_override("panel", outer_style)
+
+	# 留下旧贴图的内衬和角饰。外沿由页签共用的轮廓绘制。
+	_panel_inlay = Paper.THEME.get_stylebox(&"panel", &"Panel").duplicate() as StyleBoxTexture
+	var trim := 5.0 if Paper.UiSkin.is_ink() else 11.0
+	var region := Rect2(Vector2.ZERO, _panel_inlay.texture.get_size())
+	_panel_inlay.region_rect = region.grow(-trim)
+	for side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
+		_panel_inlay.set_texture_margin(side, _panel_inlay.get_texture_margin(side) - trim)
 	detail.add_theme_stylebox_override("panel", Paper.THEME.get_stylebox(&"panel", &"PanelContainer"))
 	_refresh_tab_styles()
 	_rebuild_rows()
@@ -259,34 +268,24 @@ func _draw_active_tabs() -> void:
 	outline = Geometry2D.merge_polygons(outline, _tab_outline(_scope_tabs[_top], horizontal))[0]
 	outline = Geometry2D.merge_polygons(outline, _tab_outline(_metric_tabs[_side], Transform2D.IDENTITY))[0]
 
-	# 只采样原皮肤的内衬，边框由合并后的轮廓统一绘制。
-	var style := Paper.THEME.get_stylebox(&"panel", &"Panel") as StyleBoxTexture
-	var texture := style.texture
+	# 页签沿用内衬的底色，统计区叠上九宫格内衬，角饰保持原尺寸。
+	var texture := _panel_inlay.texture
 	var texture_size := texture.get_size()
-	var texture_start := Vector2(style.texture_margin_left, style.texture_margin_top)
-	var texture_end := texture_size - Vector2(style.texture_margin_right, style.texture_margin_bottom)
+	var interior := _panel_inlay.region_rect
+	interior = interior.grow(-_panel_inlay.texture_margin_left)
 	var fill_start := Vector2(_metric_strip.position.x, _scope_strip.position.y)
 	var fill_size := size - fill_start
 	var uvs := PackedVector2Array()
 	for point in outline:
 		var fraction := (point - fill_start) / fill_size
-		uvs.append((texture_start + (texture_end - texture_start) * fraction) / texture_size)
+		uvs.append((interior.position + interior.size * fraction) / texture_size)
 	_tab_surface.draw_polygon(outline, PackedColorArray([Color.WHITE]), uvs, texture)
-	outline.append(outline[0])
-	var border := Color("#8ea4af") if Paper.UiSkin.is_ink() else Color("#795939")
-	_tab_surface.draw_polyline(outline, border, 1.5, true)
+	_tab_surface.draw_style_box(_panel_inlay, Rect2(Vector2.ZERO, size))
+	Paper.draw_docked_outline(_tab_surface, outline)
 
 
 func _tab_outline(button: Button, axes: Transform2D) -> PackedVector2Array:
-	var origin := axes * (button.global_position - global_position)
-	var edge := origin + axes * button.size
-	var corner := 5.0
-	# 向统计区重叠 1px，保证两块多边形共享面积。
-	return axes * PackedVector2Array([
-		Vector2(1.0, origin.y), Vector2(origin.x + corner, origin.y),
-		Vector2(origin.x, origin.y + corner), Vector2(origin.x, edge.y - corner),
-		Vector2(origin.x + corner, edge.y), Vector2(1.0, edge.y),
-	])
+	return Paper.docked_tab_outline(Rect2(button.global_position - global_position, button.size), axes)
 
 
 # ── 界面 ──

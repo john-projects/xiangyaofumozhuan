@@ -12,8 +12,8 @@ const FLOATING_TEXT_SCENE = preload("uid://btdihrlsugqm0")      # 飘字（Float
 ## 稀有度样式（StyleBoxFlat），配 get_tier_style() 用；卡片侧 add_theme_stylebox_override("panel", ...)。
 const COMMON_STYLE = preload("uid://c383vl8xrt17p")             # 普通（无描边）
 const EPIC_STYLE = preload("uid://bvy27iuomo6rx")               # 优秀（紫）
-const LEGENDARY_STYLE = preload("uid://v4id7ydojihc")           # 史诗（红）
-const MYTHIC_STYLE = preload("res://styles/mythic_style.tres")  # 传说（橙）
+const LEGENDARY_STYLE = preload("uid://v4id7ydojihc")           # 传说（红）
+const MYTHIC_STYLE = preload("res://styles/mythic_style.tres")  # 史诗（橙）
 const RARE_STYLE = preload("uid://5vcw7m8i2ilu")                # 精良（蓝）
 
 ## 道具稀有度。数值必须与 .tres 里存的整数一致，只能在末尾追加成员。
@@ -21,8 +21,8 @@ enum UpgradeTier{
 	COMMON,     # 0：普通（白）
 	RARE,       # 1：精良（蓝）
 	EPIC,       # 2：优秀（紫）
-	LEGENDARY,  # 3：史诗（红）
-	MYTHIC      # 4：传说（橙）
+	LEGENDARY,  # 3：传说（红）
+	MYTHIC      # 4：史诗（橙）
 }
 
 ## 五个门派的固定规则（id → 名字 / 收哪些种族 / 介绍）。门派是规则不是内容，放常量里只改一处。
@@ -1152,7 +1152,7 @@ func grid_nav(event: InputEvent, context: Node) -> bool:
 
 ## 稀有度 → 卡片样式（StyleBoxFlat），给 add_theme_stylebox_override("panel", ...) 用。
 ## ⚠ 返回的是共享 const 本体，不是副本：只能读，改属性会污染全局所有同稀有度卡片。
-## 兜底：没匹配上的值（含非法整数）返回红色史诗样式。
+## 兜底：没匹配上的值（含非法整数）返回红色传说样式。
 func get_tier_style(tier: UpgradeTier) -> StyleBoxFlat:
 	match tier:
 		UpgradeTier.COMMON:

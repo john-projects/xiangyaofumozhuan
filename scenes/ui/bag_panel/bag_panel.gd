@@ -668,15 +668,7 @@ func _apply_window_geometry() -> void:
 
 
 func _style_grid_frame() -> void:
-	var border := EquipmentSlot.style(Paper.EDGE, Color.TRANSPARENT)
-	border.draw_center = false
-	border.content_margin_left = 0.0
-	border.content_margin_right = 0.0
-	border.content_margin_top = 4.0
-	border.content_margin_bottom = 4.0
-	border.expand_margin_left = 4.0
-	border.expand_margin_right = 4.0
-	%GridFrame.add_theme_stylebox_override("panel", border)
+	%GridFrame.add_theme_stylebox_override("panel", EquipmentSlot.grid_frame())
 
 
 # ── 格子 ──

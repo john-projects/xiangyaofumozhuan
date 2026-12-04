@@ -11,6 +11,7 @@ extends Node2D
 
 const HeldWeaponFx := preload("res://scenes/characters/held_weapon_fx.gd")
 const WeaponAction := preload("res://scenes/characters/weapon_actions/weapon_action.gd")
+const CAST_CALLOUT := preload("res://scenes/battle/cast_callout.tscn")
 const WEAPON_ACTION_NAMES := ["", "sword", "blade", "fan", "spear", "staff", "claw"]
 
 ## 战斗单位：血量/蓝量状态 + 表现；战斗流程（谁出手、打谁、何时结束）由 Battle 驱动。
@@ -1330,7 +1331,9 @@ func attack_finish(from_position: Vector2) -> void:
 ## 施法起手：微微涨大 + 染色（无素材时也有反馈），总时长约 0.14+0.16=0.3s。
 ## 先设回 WHITE 清掉上次残留的受击红/防御蓝；放大到 _base_scale*1.14 再回落；
 ## parallel() 让缩放与染色同时进行；收尾色 DEFEND_TINT if defending else WHITE（防御中施法保持淡蓝）。
-func play_cast() -> void:
+func play_cast(spell_name := "") -> void:
+	if not spell_name.is_empty():
+		_show_cast_callout(spell_name)
 	var body := _visual_body()
 	var rest_scale := _base_scale
 	body.modulate = Color.WHITE
@@ -1354,6 +1357,17 @@ func play_cast() -> void:
 	if body_duration > 0.0 and is_instance_valid(_anim) and _anim.is_playing_once():
 		await _anim.action_finished
 	_restore_weapon_pose()
+
+
+func _show_cast_callout(spell_name: String) -> void:
+	var previous := get_node_or_null("CastCallout") as Node2D
+	if previous != null:
+		remove_child(previous)
+		previous.queue_free()
+	var callout := CAST_CALLOUT.instantiate()
+	callout.position = Vector2(0.0, name_label.position.y - 10.0)
+	add_child(callout)
+	callout.present(spell_name)
 
 
 ## 受击表现：朝**远离攻击者**的方向后仰，然后**保持这个姿势**直到攻击/技能动画播完，

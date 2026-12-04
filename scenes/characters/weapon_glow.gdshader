@@ -10,8 +10,9 @@ uniform float glow_strength : hint_range(0.0, 3.0) = 1.0;
 uniform float glow_width : hint_range(0.0, 0.05) = 0.012;
 // 脉动速度，0 = 不闪
 uniform float pulse_speed = 2.0;
-// 流光速度：一道亮带沿刀身往上扫，0 = 不扫
+// 流光速度：0 时关闭通用流光和扇、爪的专属流光。
 uniform float sweep_speed : hint_range(0.0, 3.0) = 0.0;
+uniform bool tip_flash_enabled = false;
 // 品质染色（加色）：0 = 不染，0.3 = 整把武器透出明显的光色
 uniform float tint_amount : hint_range(0.0, 1.0) = 0.0;
 // 流光亮度（1.5 = 明显的一道亮带）
@@ -134,7 +135,7 @@ void fragment() {
 		}
 
 		float alpha = max(col.a, edge * 0.55 * glow_strength);
-		if (style_mode != 0) {
+		if (style_mode != 0 && sweep_speed > 0.001) {
 			vec2 light = vec2(0.0);
 			if (style_mode == 1) {
 				float elapsed = mod(style_clock + 0.12, 2.4);
@@ -163,8 +164,10 @@ void fragment() {
 			vec3 highlight = mix(style_color.rgb, vec3(1.0), style_mode == 1 ? 0.12 : 0.52);
 			float sweep = clamp(light.x * col.a, 0.0, 1.0);
 			lit = mix(lit, highlight, sweep * 0.73) + sweep * 0.13;
-			lit = mix(lit, mix(style_color.rgb, vec3(1.0), 0.66), light.y);
-			alpha = max(alpha, light.y);
+			if (tip_flash_enabled) {
+				lit = mix(lit, mix(style_color.rgb, vec3(1.0), 0.66), light.y);
+				alpha = max(alpha, light.y);
+			}
 		}
 		COLOR = vec4(lit, alpha);
 	}

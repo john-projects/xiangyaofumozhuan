@@ -5,6 +5,14 @@
 [ext_resource type="PackedScene" path="res://scenes/battle/turn_order.tscn" id="3_turnorder"]
 [ext_resource type="PackedScene" path="res://scenes/battle/command_menu.tscn" id="4_command"]
 [ext_resource type="PackedScene" path="res://scenes/battle/battle_stats_panel.tscn" id="5_stats"]
+[ext_resource type="Theme" path="res://styles/paper_theme.tres" id="6_theme"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_auto_dot"]
+bg_color = Color(0.55, 1, 0.85, 1)
+corner_radius_top_left = 5
+corner_radius_top_right = 5
+corner_radius_bottom_left = 5
+corner_radius_bottom_right = 5
 
 [node name="Battle" type="Node2D" unique_id=1765388522]
 script = ExtResource("1_battle")
@@ -91,6 +99,84 @@ layer = 10
 [node name="TurnOrder" parent="UI" unique_id=1782321179 instance=ExtResource("3_turnorder")]
 
 [node name="BattleStats" parent="UI" instance=ExtResource("5_stats")]
+
+[node name="TopStatus" type="VBoxContainer" parent="UI"]
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -128.0
+offset_top = 16.0
+offset_right = 128.0
+offset_bottom = 68.0
+grow_horizontal = 2
+mouse_filter = 2
+theme = ExtResource("6_theme")
+theme_override_constants/separation = 8
+
+[node name="RoundBanner" type="PanelContainer" parent="UI/TopStatus"]
+layout_mode = 2
+size_flags_horizontal = 4
+custom_minimum_size = Vector2(200, 52)
+mouse_filter = 2
+theme_type_variation = &"PaperPlaque"
+
+[node name="RoundText" type="HBoxContainer" parent="UI/TopStatus/RoundBanner"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 4
+alignment = 1
+
+[node name="RoundPrefix" type="Label" parent="UI/TopStatus/RoundBanner/RoundText"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.96, 0.89, 0.76, 1)
+theme_override_font_sizes/font_size = 24
+text = "第"
+
+[node name="RoundNumber" type="Label" parent="UI/TopStatus/RoundBanner/RoundText"]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 0.69, 0.58, 1)
+theme_override_font_sizes/font_size = 24
+text = "1"
+
+[node name="RoundSuffix" type="Label" parent="UI/TopStatus/RoundBanner/RoundText"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.96, 0.89, 0.76, 1)
+theme_override_font_sizes/font_size = 24
+text = "回合"
+
+[node name="AutoBanner" type="PanelContainer" parent="UI/TopStatus"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_horizontal = 4
+custom_minimum_size = Vector2(256, 42)
+mouse_filter = 2
+theme_type_variation = &"PaperPlaque"
+
+[node name="AutoText" type="HBoxContainer" parent="UI/TopStatus/AutoBanner"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 8
+alignment = 1
+
+[node name="Dot" type="Panel" parent="UI/TopStatus/AutoBanner/AutoText"]
+layout_mode = 2
+custom_minimum_size = Vector2(10, 10)
+size_flags_vertical = 4
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_auto_dot")
+
+[node name="AutoLabel" type="Label" parent="UI/TopStatus/AutoBanner/AutoText"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.85, 1, 0.95, 1)
+theme_override_font_sizes/font_size = 19
+text = "自动施法中"
+vertical_alignment = 1
 
 [node name="CastBar" type="HBoxContainer" parent="UI" unique_id=1142666690]
 anchors_preset = 7

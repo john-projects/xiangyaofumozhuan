@@ -4,15 +4,15 @@
 [ext_resource type="Theme" path="res://styles/paper_theme.tres" id="2_theme"]
 
 [node name="TurnOrder" type="Panel"]
-anchors_preset = 1
+anchors_preset = 2
 layout_direction = 2
-anchor_left = 1.0
-anchor_right = 1.0
-offset_left = -824.0
-offset_top = 16.0
-offset_right = -536.0
-offset_bottom = 132.0
-grow_horizontal = 0
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 16.0
+offset_top = -416.0
+offset_right = 304.0
+offset_bottom = -308.0
+grow_vertical = 0
 mouse_filter = 2
 theme = ExtResource("2_theme")
 script = ExtResource("1_turnorder")
@@ -31,36 +31,13 @@ grow_horizontal = 2
 grow_vertical = 2
 theme_override_constants/separation = 4
 
-[node name="RoundBar" type="HBoxContainer" parent="VBox"]
-layout_mode = 2
-mouse_filter = 2
-theme_override_constants/separation = 2
-alignment = 1
-
-[node name="OrderLabel" type="Label" parent="VBox/RoundBar"]
+[node name="OrderLabel" type="Label" parent="VBox"]
 theme_type_variation = &"PaperHeading"
 layout_mode = 2
 size_flags_horizontal = 3
 mouse_filter = 2
 theme_override_font_sizes/font_size = 20
 text = "出手顺序"
-
-[node name="RoundPrefix" type="Label" parent="VBox/RoundBar"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 18
-text = "第"
-
-[node name="RoundNumber" type="Label" parent="VBox/RoundBar"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_font_sizes/font_size = 18
-theme_override_colors/font_color = Color(0.54, 0.27, 0.20, 1)
-text = "1"
-
-[node name="RoundSuffix" type="Label" parent="VBox/RoundBar"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 18
-text = "回合"
 
 [node name="Rule" type="HSeparator" parent="VBox"]
 layout_mode = 2

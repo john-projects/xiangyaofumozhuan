@@ -13,13 +13,6 @@ mouse_filter = 2
 theme = ExtResource("99_paper")
 script = ExtResource("1_merchant")
 
-[node name="Tabs" type="HBoxContainer" parent="."]
-unique_name_in_owner = true
-visible = false
-z_index = 1
-mouse_filter = 2
-theme_override_constants/separation = 2
-
 [node name="Panel" type="Panel" parent="."]
 layout_mode = 1
 anchors_preset = 2
@@ -55,10 +48,30 @@ theme_override_font_sizes/font_size = 26
 text = "商人"
 horizontal_alignment = 1
 
+[node name="ShelfFrame" type="PanelContainer" parent="Panel/Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
 
+[node name="ShelfContent" type="VBoxContainer" parent="Panel/Margin/VBox/ShelfFrame"]
+layout_mode = 2
+theme_override_constants/separation = 4
 
+[node name="Tabs" type="HBoxContainer" parent="Panel/Margin/VBox/ShelfFrame/ShelfContent"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 2
 
-[node name="Scroll" type="ScrollContainer" parent="Panel/Margin/VBox"]
+[node name="ShelfPadding" type="MarginContainer" parent="Panel/Margin/VBox/ShelfFrame/ShelfContent"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/margin_left = 5
+theme_override_constants/margin_top = 5
+theme_override_constants/margin_right = 5
+theme_override_constants/margin_bottom = 5
+
+[node name="Scroll" type="ScrollContainer" parent="Panel/Margin/VBox/ShelfFrame/ShelfContent/ShelfPadding"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 930)
 layout_mode = 2
@@ -67,14 +80,12 @@ size_flags_vertical = 4
 follow_focus = true
 horizontal_scroll_mode = 0
 
-[node name="Grid" type="GridContainer" parent="Panel/Margin/VBox/Scroll"]
+[node name="Grid" type="GridContainer" parent="Panel/Margin/VBox/ShelfFrame/ShelfContent/ShelfPadding/Scroll"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_constants/h_separation = 10
 theme_override_constants/v_separation = 10
 columns = 6
-
-[node name="TabSurface" type="Node2D" parent="."]
 
 [node name="ToastStack" type="VBoxContainer" parent="."]
 unique_name_in_owner = true

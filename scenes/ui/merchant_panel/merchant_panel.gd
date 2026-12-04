@@ -46,8 +46,10 @@ const WINDOW_MARGIN := 16.0
 const WINDOW_PADDING := 20.0
 ## 面板内部上下留白（1080 高要省着用）。
 const WINDOW_PADDING_V := 16.0
-## 标题和货架的间距，与场景里的 VBox 一致。
+## 标题和货架边框的间距，与场景里的 VBox 一致。
 const VBOX_SEPARATION := 4.0
+## 选中页签沿用货架的轮廓，在页签与第一行之间相接。
+const TAB_SEAM_INSET := 2.0
 ## 给竖直滚动条留的宽度，免得第 6 列被它挤掉。
 const SCROLLBAR_ALLOWANCE := 16.0
 
@@ -61,7 +63,8 @@ const TOAST_RISE := 150.0
 const UiToast := preload("res://scenes/shared/ui_toast.gd")
 @onready var grid: GridContainer = %Grid
 @onready var tabs: HBoxContainer = %Tabs
-@onready var _tab_surface: Node2D = $TabSurface
+@onready var _shelf_frame: PanelContainer = %ShelfFrame
+@onready var _shelf_padding: MarginContainer = %ShelfPadding
 
 ## 滚动容器。用 get_node_or_null 而不是 %Scroll 直取：旧副本丢了节点时降级成"不能滚"并喊一声。
 @onready var scroll: ScrollContainer = get_node_or_null(^"%Scroll") as ScrollContainer
@@ -83,7 +86,6 @@ var _coins := 0
 ## 当前页签的部位（EquipType 值）；-1 = 还没定。
 var _active_type := -1
 var _tab_buttons: Array[Button] = []
-var _selected_tab: Button
 ## 弹确认框之前，焦点在哪个货架格子上（取消/关闭后要还回去，否则焦点会消失）。
 var _focus_before_confirm: Control = null
 
@@ -103,9 +105,9 @@ var _restore_scroll := false
 
 func _ready() -> void:
 	Paper.add_panel_pattern(_panel)
-	_tab_surface.draw.connect(_draw_active_tab)
-	tabs.sort_children.connect(_tab_surface.queue_redraw)
-	_panel.item_rect_changed.connect(_layout_tabs)
+	Paper.bind(_shelf_frame, _refresh_shelf_frame_style)
+	_shelf_frame.draw.connect(_draw_shelf_outline)
+	tabs.sort_children.connect(_shelf_frame.queue_redraw)
 	Paper.bind(tabs, _refresh_tab_styles)
 	# 根节点铺满全屏，必须忽略鼠标，否则并排的背包收不到任何事件；只影响根节点自己，子节点照常接管。
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -157,14 +159,13 @@ func show_shop(p_title: String, items: Array[ItemBase], coins: int,
 
 ## 按「部位」生成页签。只有一种部位时不显示页签条（武器商这种）。
 func _rebuild_tabs() -> void:
-	_selected_tab = null
 	for child in tabs.get_children():
 		tabs.remove_child(child)
 		child.queue_free()
 	_tab_buttons.clear()
 	var types := _types_in_stock()
 	tabs.visible = types.size() > 1
-	_tab_surface.visible = tabs.visible
+	_refresh_shelf_frame_style()
 	if types.is_empty():
 		return
 	if not types.has(_active_type):
@@ -180,24 +181,60 @@ func _rebuild_tabs() -> void:
 		button.toggle_mode = true
 		button.button_group = group
 		button.focus_mode = Control.FOCUS_ALL
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.clip_text = true
 		button.custom_minimum_size = Vector2(30, 44)
-		button.add_theme_font_size_override("font_size", 22)
+		button.add_theme_font_size_override("font_size", 18 if types.size() > 10 else 22)
 		button.pressed.connect(_on_tab_pressed.bind(slot_type))
 		tabs.add_child(button)
 		_tab_buttons.append(button)
-	_selected_tab = _tab_buttons[types.find(_active_type)]
-	_selected_tab.button_pressed = true
+	_tab_buttons[types.find(_active_type)].button_pressed = true
 	_refresh_tab_styles()
 
 
 func _refresh_tab_styles() -> void:
-	Paper.style_docked_tabs(_tab_buttons, _selected_tab, SIDE_TOP)
-	_tab_surface.queue_redraw()
+	if _tab_buttons.is_empty():
+		return
+	var selected := _tab_buttons[0].button_group.get_pressed_button() as Button
+	Paper.style_docked_tabs(_tab_buttons, selected, SIDE_TOP, TAB_SEAM_INSET, 3.0)
+	_shelf_frame.queue_redraw()
 
 
-func _draw_active_tab() -> void:
-	if tabs.visible and is_instance_valid(_selected_tab):
-		Paper.draw_docked_tab(_tab_surface, _panel, _selected_tab, SIDE_TOP)
+func _refresh_shelf_frame_style() -> void:
+	var style := EquipmentSlot.grid_frame()
+	if tabs.visible:
+		style.set_border_width_all(0)
+	_shelf_frame.add_theme_stylebox_override("panel", style)
+	_shelf_frame.queue_redraw()
+
+
+func _draw_shelf_outline() -> void:
+	var outline := _shelf_outline()
+	if not outline.is_empty():
+		Paper.draw_docked_outline(_shelf_frame, outline)
+
+
+func _shelf_outline() -> PackedVector2Array:
+	if not tabs.visible or _tab_buttons.is_empty():
+		return PackedVector2Array()
+	var selected := _tab_buttons[0].button_group.get_pressed_button()
+	if selected == null:
+		return PackedVector2Array()
+	var frame_style := _shelf_frame.get_theme_stylebox("panel") as StyleBoxFlat
+	var from_global := _shelf_frame.get_global_transform().affine_inverse()
+	var tab_rect := from_global * selected.get_global_rect()
+	var seam := tab_rect.end.y + TAB_SEAM_INSET
+	if _shelf_frame.size.y <= seam or tab_rect.size.x <= 0.0:
+		return PackedVector2Array()
+	var left := -frame_style.expand_margin_left + 1.0
+	var right := _shelf_frame.size.x + frame_style.expand_margin_right - 1.0
+	var bottom := _shelf_frame.size.y - 1.0
+	var body := PackedVector2Array([
+		Vector2(left, seam), Vector2(right, seam), Vector2(right, bottom), Vector2(left, bottom),
+	])
+	var horizontal := Transform2D(Vector2.DOWN, Vector2.RIGHT, Vector2.ZERO)
+	var tab_outline := Paper.docked_tab_outline(tab_rect, horizontal, seam)
+	return Geometry2D.merge_polygons(body, tab_outline)[0]
 
 
 ## 页签键：武器用 100 + weapon_type（避开 EquipType 的 1~8），其它用 equip_type。
@@ -252,8 +289,7 @@ func _on_tab_pressed(slot_type: int) -> void:
 		return
 	SoundManager.play_sound(SoundManager.Sound.UI)
 	_active_type = slot_type
-	_selected_tab = _tab_buttons[index]
-	_selected_tab.button_pressed = true
+	_tab_buttons[index].button_pressed = true
 	_refresh_tab_styles()
 	_focus_key = ""
 	_focus_index = 0
@@ -547,20 +583,25 @@ func _price_text(item: ItemBase) -> String:
 ## 副作用：改 _window_size、scroll.custom_minimum_size.y、Panel 的 anchor/offset。
 func _apply_window_geometry() -> void:
 	var view := get_viewport_rect().size
-	var tab_size := tabs.get_combined_minimum_size() if tabs.visible else Vector2.ZERO
+	var shelf_minimum := _shelf_frame.get_combined_minimum_size()
+	var shelf_chrome := shelf_minimum.y
+	if scroll != null:
+		shelf_chrome -= scroll.get_combined_minimum_size().y
 	var fixed := title_label.get_combined_minimum_size().y \
-			+ VBOX_SEPARATION + WINDOW_PADDING_V * 2.0 + WINDOW_MARGIN * 2.0
+			+ shelf_chrome + VBOX_SEPARATION + WINDOW_PADDING_V * 2.0 + WINDOW_MARGIN * 2.0
 	var row_height := SLOT_SIZE.y + GRID_SEPARATION_Y
 	var rows := VISIBLE_ROWS
 	if scroll != null:
-		var rows_budget := int(floor((view.y - fixed - tab_size.y + GRID_SEPARATION_Y) / row_height))
+		var rows_budget := int(floor((view.y - fixed + GRID_SEPARATION_Y) / row_height))
 		rows = clampi(rows_budget, 1, VISIBLE_ROWS)
 	var shelf_height := rows * row_height - GRID_SEPARATION_Y
 	if scroll != null:
 		scroll.custom_minimum_size.y = shelf_height
+	var shelf_padding_x := _shelf_padding.get_theme_constant("margin_left") \
+			+ _shelf_padding.get_theme_constant("margin_right")
 	var shelf_width := GRID_COLUMNS * SLOT_SIZE.x + (GRID_COLUMNS - 1) * GRID_SEPARATION_X \
-			+ SCROLLBAR_ALLOWANCE + WINDOW_PADDING * 2.0
-	_window_size = Vector2(maxf(shelf_width, tab_size.x + WINDOW_PADDING * 2.0),
+			+ SCROLLBAR_ALLOWANCE + shelf_padding_x + WINDOW_PADDING * 2.0
+	_window_size = Vector2(maxf(shelf_width, shelf_minimum.x + WINDOW_PADDING * 2.0),
 			fixed - WINDOW_MARGIN * 2.0 + shelf_height)
 	# 锚到左下角：锚点 left=0 / top=1，offset 往右上"长"
 	_panel.offset_left = WINDOW_MARGIN
@@ -570,15 +611,6 @@ func _apply_window_geometry() -> void:
 	# 货架居中（窗口比"6 列 + 滚动条"宽时，别把格子贴左边）
 	if scroll != null and scroll.size_flags_horizontal != Control.SIZE_SHRINK_CENTER:
 		scroll.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_layout_tabs()
-
-
-func _layout_tabs() -> void:
-	if not tabs.visible:
-		return
-	tabs.size = tabs.get_combined_minimum_size()
-	tabs.global_position = _panel.global_position + Vector2(WINDOW_PADDING, -tabs.size.y)
-	_tab_surface.queue_redraw()
 
 
 ## 键盘补丁：W A S D 在方格上移动焦点（方向键交给 Godot 的几何导航），走 Global.grid_nav()，与背包共用。
