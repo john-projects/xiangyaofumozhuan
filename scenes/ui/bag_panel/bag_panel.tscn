@@ -178,12 +178,39 @@ theme_override_constants/margin_bottom = 29
 layout_mode = 2
 theme_override_constants/separation = 7
 
-[node name="SortButton" type="Button" parent="Panel/Margin/VBox/GridPadding/GridLayout"]
+[node name="FilterRow" type="HBoxContainer" parent="Panel/Margin/VBox/GridPadding/GridLayout"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="AllFilterButton" type="Button" parent="Panel/Margin/VBox/GridPadding/GridLayout/FilterRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(72, 30)
+layout_mode = 2
+theme_override_font_sizes/font_size = 17
+toggle_mode = true
+button_pressed = true
+text = "全部"
+
+[node name="EquipmentTypeFilter" type="OptionButton" parent="Panel/Margin/VBox/GridPadding/GridLayout/FilterRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(120, 30)
+layout_mode = 2
+theme_override_font_sizes/font_size = 17
+tooltip_text = "按装备类型筛选"
+accessibility_name = "装备筛选"
+fit_to_longest_item = false
+allow_reselect = true
+
+[node name="FilterSpacer" type="Control" parent="Panel/Margin/VBox/GridPadding/GridLayout/FilterRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+
+[node name="SortButton" type="Button" parent="Panel/Margin/VBox/GridPadding/GridLayout/FilterRow"]
 unique_name_in_owner = true
 theme_type_variation = &"PaperPrimary"
 custom_minimum_size = Vector2(88, 30)
 layout_mode = 2
-size_flags_horizontal = 8
 theme_override_font_sizes/font_size = 17
 text = "整理"
 tooltip_text = "先按品质和等级从高到低排列，再按装备类型整理"

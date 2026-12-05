@@ -70,10 +70,10 @@ signal party_lead_requested(stats: UnitStats)
 ## 商人面板里点了「购买」。参数 item：要买的道具。只请求，GameRoot 判定后回调 notify_shop_changed()。
 signal item_buy_requested(item: ItemBase)
 ## 交易时确认要卖背包里的东西。参数 item：要卖的道具。只请求，成功后回调 notify_shop_changed()。
-signal item_sell_requested(item: ItemBase)
+signal item_sell_requested(item: ItemBase, bag_index: int)
 ## 没开商人时点了背包里的装备：穿到当前展示的角色身上。
 ## 参数 character：背包当前展示的成员；item：道具。只请求，成功后回调 notify_bag_changed()。
-signal equip_requested(character: UnitStats, item: ItemBase)
+signal equip_requested(character: UnitStats, item: ItemBase, bag_index: int)
 ## 点了某角色已穿上的装备栏：脱下来放回背包。参数 slot_type：ItemBase.EquipType 成员值。
 ## 只请求，由 GameRoot.unequip_slot() 判定（角色为空/栏位空/背包满会拒绝）。
 signal unequip_requested(character: UnitStats, slot_type: int)
@@ -168,7 +168,6 @@ const COMPANION_FOLLOW_SPEED := 12.0
 @export var result_toast_time := 3.0
 ## 普通「一行弹窗」停留时间（秒）：扫一眼就走，不打断操作。
 const TOAST_TIME := UiToast.HOLD
-const REWARD_TOAST_OPACITY := 0.80
 ## 弹窗条的宽度上限（像素）。底板按内容收缩，超过这个宽度才换行。
 const TOAST_WIDTH := 720.0
 ## 弹窗淡出动画时长（秒）。
@@ -201,7 +200,6 @@ var _companion_stuck: Array[float] = []
 var _last_trail_pos := Vector2.INF
 ## 顶部要飘的结算文案（例如"战斗胜利！获得 40 金币"）。空字符串 = 不显示。
 var _result := ""
-var _result_is_battle_reward := false
 ## "我是从哪张图走过来的"（地图 id）。用来决定在目标图里出生在哪个 NPC 旁边，双向传送不迷路。
 var _from_map_id := ""
 ## map_id → 地图显示名 的字典，由 GameRoot 传入，用于把目的地 id 翻译成按钮上的中文。
@@ -345,11 +343,10 @@ var _leader_key := ""
 ##   p_map_names map_id → 显示名；p_from_map_id 从哪张图来（决定出生点）。
 ## 副作用：只写私有字段，不 emit 信号、不碰 Global、不建节点。
 func setup(p_map: MapData, p_party: Array[UnitStats], result_text: String,
-		p_map_names: Dictionary, p_from_map_id := "", result_is_battle_reward := false) -> void:
+		p_map_names: Dictionary, p_from_map_id := "") -> void:
 	_map = p_map
 	_party = p_party
 	_result = result_text
-	_result_is_battle_reward = result_is_battle_reward
 	_map_names = p_map_names
 	_from_map_id = p_from_map_id
 
@@ -455,6 +452,8 @@ func _ready() -> void:
 	# 浮层放在 _map 已拿到之后：操作菜单要按 _map.battle_enabled 决定「进入战斗」灰不灰。
 	_setup_overlays()
 	map_shortcuts.shortcut_pressed.connect(_on_map_shortcut)
+	toast_stack.minimum_size_changed.connect(_layout_toast_stack)
+	get_viewport().size_changed.connect(_layout_toast_stack)
 	_show_result()
 
 
@@ -478,32 +477,29 @@ func _anchor_sprite_feet(sprite: Sprite2D) -> void:
 	sprite.offset = Vector2(0.0, -(h * 0.5 - h * SPRITE_FEET_MARGIN))
 
 
-## 显示 setup 时存下的结算文案；空串直接返回（淡出由 _add_toast_line 负责）。
+## 地图结算沿用统一的逐条提示。
 func _show_result() -> void:
-	if _result.is_empty():
-		return
-	show_toast(_result, result_toast_time, REWARD_TOAST_OPACITY if _result_is_battle_reward else 1.0)
+	show_toast(_result, result_toast_time)
 
 
 ## 推一条或多条「一行弹窗」提示，屏幕中央居中、往下排。
 ## 参数 message 可用 \n 分多条（每条一个弹窗）；seconds 停留秒数（默认 TOAST_TIME）。
-func show_toast(message: String, seconds := TOAST_TIME, background_opacity := 1.0) -> void:
+func show_toast(message: String, seconds := TOAST_TIME) -> void:
 	if message.strip_edges().is_empty() or toast_stack == null:
 		return
 	for line in message.split("\n"):
 		var text := line.strip_edges()
 		if text.is_empty():
 			continue
-		_add_toast_line(text, seconds, background_opacity)
+		_add_toast(text, seconds)
 		_push_msg_log(text)          # 同时留一条在左下角消息栏
 
 
-## 加一条弹窗，seconds 秒后淡出移除。
+## 添加一张弹窗，seconds 秒后淡出移除。
 ## 外观与时长统一走 UiToast（团体面板用的是同一套，两处长得一模一样）。
 ## 坑：await 期间可能已换地图（本节点被 queue_free），所以每次都要 is_instance_valid。
-func _add_toast_line(text: String, seconds: float, background_opacity: float) -> void:
+func _add_toast(text: String, seconds: float) -> void:
 	var box := UiToast.make_box(text)
-	box.self_modulate.a = background_opacity
 	toast_stack.add_child(box)
 	_layout_toast_stack()
 	await get_tree().create_timer(seconds).timeout
@@ -517,16 +513,17 @@ func _add_toast_line(text: String, seconds: float, background_opacity: float) ->
 		_layout_toast_stack.call_deferred()
 
 
-## 重排弹窗栈：宽度固定、水平居中、上边贴屏幕中心线。
+## 重排弹窗栈：水平居中，奖励较多时向上提，给底部留出空间。
 ## 坑：VBoxContainer 不会自己长高，必须先按内容算高度再撑开 rect，否则子节点被压成 0 高。
 func _layout_toast_stack() -> void:
 	if toast_stack == null:
 		return
 	toast_stack.offset_left = -TOAST_WIDTH * 0.5
 	toast_stack.offset_right = TOAST_WIDTH * 0.5
-	# 锚点在屏幕正中（0.5/0.5），整体上移 TOAST_RISE，别压在角色身上。
-	toast_stack.offset_top = -TOAST_RISE
-	toast_stack.offset_bottom = toast_stack.get_combined_minimum_size().y - TOAST_RISE
+	var height := toast_stack.get_combined_minimum_size().y
+	var max_top := get_viewport_rect().size.y * 0.5 - height - 24.0
+	toast_stack.offset_top = minf(-TOAST_RISE, max_top)
+	toast_stack.offset_bottom = toast_stack.offset_top + height
 
 
 func _world_pos(normalized: Vector2) -> Vector2:
@@ -1578,6 +1575,7 @@ func _setup_overlays() -> void:
 	# 点背包格子 = "这个格子被点了"：交易界面开着就是卖，否则就是穿（见 _on_bag_item_activated）
 	_bag_panel.item_activated.connect(_on_bag_item_activated)
 	_bag_panel.sort_requested.connect(_on_bag_sort_requested)
+	_bag_panel.filter_changed.connect(_sync_bag_focus)
 	# 点已穿上的装备栏 = 脱下来放回背包
 	_bag_panel.unequip_requested.connect(_on_bag_unequip_requested)
 	# 背包换了"看谁" → 并排的属性面板跟着切（反之亦然，见 _on_stats_character_view_changed）
@@ -1738,9 +1736,10 @@ func _on_stats_skill_panel_changed() -> void:
 		_bag_panel.refresh_coins()
 
 
-## 按当前背包内容重建方格（打开时调；买卖/合成成功后也可以再调）。
+## 打开背包或背包内容变化时刷新格位。
 func _rebuild_bag() -> void:
-	_bag_panel.show_bag(Global.equipped_weapons, GameRoot.BAG_SLOTS, _party)
+	if _bag_open:
+		_bag_panel.show_bag(Global.equipped_weapons, GameRoot.BAG_SLOTS, _party)
 
 
 func _on_bag_sort_requested() -> void:
@@ -1946,23 +1945,23 @@ func _on_item_buy_requested(item: ItemBase) -> void:
 
 ## 背包格子被点：开了商人就卖（_sell_bag_item），否则穿到背包当前展示的角色身上。
 ## 分流放在这里而不是 BagPanel："现在是在交易还是换装"是业务状态，界面只负责发请求。
-func _on_bag_item_activated(item: ItemBase) -> void:
+func _on_bag_item_activated(item: ItemBase, bag_index: int) -> void:
 	if _shop_open:
-		_sell_bag_item(item)
+		_sell_bag_item(item, bag_index)
 		return
-	equip_requested.emit(_bag_panel.current_character(), item)
+	equip_requested.emit(_bag_panel.current_character(), item, bag_index)
 
 
 ## 把背包里的一件东西卖给商人。先让交易面板弹确认框（写清卖价），确认后才走 GameRoot.sell_item()。
 ## 已有确认框时直接忽略（否则连点两件会把待确认的悄悄换掉）；卖不了只在信息行说原因。
-func _sell_bag_item(item: ItemBase) -> void:
+func _sell_bag_item(item: ItemBase, bag_index: int) -> void:
 	if _merchant_panel.is_confirm_open():
 		return
 	var why := GameRoot.item_can_sell(item, Global.equipped_weapons)
 	if not why.is_empty():
 		_bag_panel.show_message("（%s）" % why)
 		return
-	_merchant_panel.ask_sell(item, GameRoot.item_sell_price(item))
+	_merchant_panel.ask_sell(item, GameRoot.item_sell_price(item), bag_index)
 
 
 ## 点了已穿装备栏：把脱装备请求转给 GameRoot（目标角色 = 背包当前展示的人）。
@@ -1972,8 +1971,8 @@ func _on_bag_unequip_requested(slot_type: int) -> void:
 
 
 ## 卖出确认框点了「确定」：转给 GameRoot。
-func _on_item_sell_requested(item: ItemBase) -> void:
-	item_sell_requested.emit(item)
+func _on_item_sell_requested(item: ItemBase, bag_index: int) -> void:
+	item_sell_requested.emit(item, bag_index)
 
 
 ## 确认框开关 → 同步背包格子的键盘焦点（模态期间不让方向键跑到背包上按 E）。
@@ -1999,9 +1998,7 @@ func notify_shop_changed(message := "") -> void:
 	_sync_merchant_focus.call_deferred()
 
 
-## 延迟同步商人面板的焦点环（重建是 deferred 的，环也得晚一步再取，否则拿到的是旧按钮）。
-## 延迟同步商人面板的焦点环（重建是 deferred 的，环也得晚一步再取，否则拿到的是旧按钮）。
-## ⚠ grab = false：只更新环、不抢焦点 —— 焦点由面板的 _restore_focus 负责留在原商品上。
+## 刷新商店后更新焦点环，保持玩家现在选中的控件。
 func _sync_merchant_focus() -> void:
 	if _shop_open and _merchant_panel != null:
 		_set_focus_ring(_merchant_panel.focus_ring(), false)
@@ -2092,10 +2089,10 @@ func _refresh_weapon_visuals() -> void:
 
 
 
-## 延迟同步背包焦点环（理由同上）；属性面板也开着时用合并环，否则「＋」会从 W/S 候选里消失。
+## 刷新背包及属性面板的焦点环，保持玩家现在选中的控件。
 func _sync_bag_focus() -> void:
-	if _bag_open and _bag_panel != null:
-		_set_focus_ring(_combined_ring())
+	if _bag_open and not _shop_open and _bag_panel != null:
+		_set_focus_ring(_combined_ring(), false)
 
 
 ## 用 Global.coins 刷新金币显示。⚠ 地图上没有金币标签了，这里只同步背包信息行；金币真值始终在 Global.coins。

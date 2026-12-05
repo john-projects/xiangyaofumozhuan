@@ -1,16 +1,24 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene format=3]
 
-[ext_resource type="Script" path="res://scenes/effects/skill_seq/skill_seq.gd" id="1"]
+[ext_resource type="Script" path="res://scenes/effects/skill_seq/skill_video_effect.gd" id="1"]
 [ext_resource type="Texture2D" path="res://assets/sprites/skills/sects/taixu/taixu_shenjian.png" id="2"]
 
 [node name="SectSkillFrames" type="Node2D"]
 script = ExtResource("1")
 sheet = ExtResource("2")
-frames = 44
+frames = 45
 cols = 8
 rows = 6
-fps = 15.0
-scale_mul = 1.0
+fps = 23.0
+scale_mul = 1.04
 additive = false
+ground_offset = -0.055
 segments = 4
-seg_bounds = PackedInt32Array(0, 11, 22, 33, 44)
+seg_bounds = PackedInt32Array(0, 14, 22, 29, 45)
+accent_origins = PackedVector2Array(0, 54)
+accent_color = Color(0.78, 1, 0.89, 1)
+accent_start = 0.39
+segment_accents = PackedFloat32Array(0.59, 0.46, 0.05, 0.14)
+accent_spread = Vector2(43, 21)
+accent_drift = Vector2(0, -36)
+accent_sparks = 10

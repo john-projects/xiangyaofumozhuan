@@ -1,15 +1,21 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene format=3]
 
-[ext_resource type="Script" path="res://scenes/effects/skill_seq/skill_seq.gd" id="1"]
+[ext_resource type="Script" path="res://scenes/effects/skill_seq/skill_video_effect.gd" id="1"]
 [ext_resource type="Texture2D" path="res://assets/sprites/skills/sects/wanyao/jinzhen_dujie.png" id="2"]
 
 [node name="SectSkillFrames" type="Node2D"]
 script = ExtResource("1")
 sheet = ExtResource("2")
-frames = 36
+frames = 45
 cols = 8
-rows = 5
-fps = 15.0
-scale_mul = 0.9
+rows = 6
+fps = 22.0
+scale_mul = 0.91
 additive = false
-ground_offset = 0.207581
+ground_offset = 0.3
+accent_origins = PackedVector2Array(0, -4)
+accent_color = Color(1, 0.86, 0.47, 1)
+accent_start = 0.47
+accent_spread = Vector2(42, 17)
+accent_drift = Vector2(0, -24)
+accent_sparks = 8

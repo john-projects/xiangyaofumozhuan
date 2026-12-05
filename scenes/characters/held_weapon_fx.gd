@@ -49,6 +49,25 @@ const CLAW_BLADES := [
 ]
 const ANIM_LAYOUT := preload("res://scenes/characters/weapon_anim_layout.gd")
 const ANIM_CELL := 448
+## 把剑在 448 像素的检视图中竖直放置后，量出护手到柄尾的偏差。
+## x / y 是护手和柄尾沿剑身方向的位置，z / w 是各点偏离剑身中线的横向距离。
+const SWORD_ANIM_ALIGNMENT := {
+	"1_07": Vector4(49.0, 146.0, 1.0, 9.0),
+	"1_08": Vector4(51.0, 133.0, 0.0, 6.0),
+	"1_09": Vector4(51.0, 141.0, 2.0, 19.0),
+	"1_10": Vector4(57.0, 155.0, 0.0, 9.0),
+	"1_12": Vector4(48.0, 147.0, 0.0, 8.0),
+	"1_15": Vector4(53.0, 156.0, 0.0, 7.0),
+	"1_16": Vector4(53.0, 148.0, 0.0, 9.0),
+}
+## 静态手持图独立测量，柄尾在等比缩到 448 像素的检视图中的位置不同。
+const SWORD_HELD_ALIGNMENT := {
+	"07": Vector4(139.0, 206.0, 0.0, 6.0),
+	"09": Vector4(135.0, 205.0, 0.0, 7.0),
+	"12": Vector4(136.0, 205.0, 0.0, 6.0),
+	"15": Vector4(139.0, 206.0, 0.0, 5.0),
+	"16": Vector4(139.0, 203.0, 0.0, 7.0),
+}
 
 
 ## 给 sprite 套上对应品质的光效。重复调用会更新参数，不会重复建节点。
@@ -60,7 +79,8 @@ static func apply(sprite: Sprite2D, tier: int, item_ref = null) -> void:
 		return
 	host.show()
 	# Animation and quality effects are independent layers.
-	_apply_anim(sprite, anim_path(item_ref))
+	var sheet_path := anim_path(item_ref)
+	var animated := _apply_anim(sprite, sheet_path)
 	var t := clampi(tier, 0, TIER_FX.size() - 1)
 	var show_sweep := t == Global.UpgradeTier.LEGENDARY or t == Global.UpgradeTier.MYTHIC
 	var show_tip_flash := t == Global.UpgradeTier.MYTHIC
@@ -79,8 +99,14 @@ static func apply(sprite: Sprite2D, tier: int, item_ref = null) -> void:
 		cfg["strength"] = 0.42
 		cfg["color"] = Color(0.67, 0.85, 1.0)
 	var strength := float(cfg["strength"])
+	var alignment := Vector4.ZERO
+	if weapon_type == 1:
+		if animated:
+			alignment = SWORD_ANIM_ALIGNMENT.get(sheet_path.get_file().get_basename(), Vector4.ZERO)
+		elif sprite.texture != null:
+			alignment = SWORD_HELD_ALIGNMENT.get(sprite.texture.resource_path.get_file().get_basename(), Vector4.ZERO)
 	# ① shader
-	if strength <= 0.001:
+	if strength <= 0.001 and alignment == Vector4.ZERO:
 		_set_style_clock(sprite, null, null, 0)
 		sprite.material = null
 	else:
@@ -100,6 +126,11 @@ static func apply(sprite: Sprite2D, tier: int, item_ref = null) -> void:
 			mat.set_shader_parameter("sweep_speed", 0.35 + 0.22 * float(cfg["speed"]) if show_sweep else 0.0)
 			mat.set_shader_parameter("sweep_strength", 0.85 if subdued_spear else 1.5)
 			mat.set_shader_parameter("tip_flash_enabled", show_tip_flash)
+			mat.set_shader_parameter("sword_alignment", alignment / float(ANIM_CELL))
+			if alignment != Vector4.ZERO:
+				mat.set_shader_parameter("style_mode", 0)
+				mat.set_shader_parameter("style_origin", Vector2.ZERO)
+				mat.set_shader_parameter("style_size", Vector2.ONE * ANIM_CELL if animated else sprite.texture.get_size())
 
 	var active_anim := host.get_node_or_null("WeaponAnim") as AnimatedSprite2D
 	if active_anim != null:

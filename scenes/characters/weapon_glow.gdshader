@@ -30,9 +30,13 @@ uniform vec4 claw_path_0;
 uniform vec4 claw_path_1;
 uniform vec4 claw_path_2;
 varying vec2 style_uv;
+// 沿剑身中线修正护手以下的握柄，剑尖和剑刃继续用原坐标。
+uniform vec4 sword_alignment;
+varying vec4 weapon_modulate;
 
 void vertex() {
 	style_uv = (VERTEX - style_origin) / max(style_size, vec2(1.0));
+	weapon_modulate = COLOR;
 }
 
 float point_light(vec2 position, vec2 center, float size) {
@@ -91,7 +95,26 @@ vec2 claw_light(vec4 path, float elapsed, float lane) {
 }
 
 void fragment() {
-	vec4 col = texture(TEXTURE, UV);
+	bool align_sword = sword_alignment.y > sword_alignment.x;
+	vec2 sample_uv = UV;
+	vec2 cell_min = vec2(0.0);
+	vec2 cell_max = vec2(1.0);
+	if (align_sword) {
+		const vec2 normal = vec2(0.7071068);
+		const vec2 length_axis = vec2(-0.7071068, 0.7071068);
+		float height = dot(style_uv - 0.5, length_axis);
+		float distance_to_axis = abs(dot(style_uv - 0.5, normal) + 0.045);
+		float grip_band = 1.0 - smoothstep(0.060, 0.18, distance_to_axis);
+		float progress = clamp((height - sword_alignment.x) / (sword_alignment.y - sword_alignment.x), 0.0, 1.0);
+		float join = smoothstep(sword_alignment.x - 0.040, sword_alignment.x, height);
+		float shift = mix(sword_alignment.z, sword_alignment.w, progress) * join * grip_band;
+		vec2 uv_span = style_size * TEXTURE_PIXEL_SIZE;
+		vec2 cell_origin = UV - style_uv * uv_span;
+		cell_min = cell_origin + TEXTURE_PIXEL_SIZE * 0.5;
+		cell_max = cell_origin + uv_span - TEXTURE_PIXEL_SIZE * 0.5;
+		sample_uv = clamp(UV + normal * shift * uv_span, cell_min, cell_max);
+	}
+	vec4 col = texture(TEXTURE, sample_uv);
 
 	if (style_mode == 0 && glow_strength <= 0.001 && sweep_speed <= 0.001) {
 		COLOR = col;
@@ -103,7 +126,11 @@ void fragment() {
 			for (int i = 0; i < 8; i++) {
 				float a = float(i) * 0.7853982;
 				vec2 off = vec2(cos(a), sin(a)) * rr;
-				rim = max(rim, texture(TEXTURE, UV + off).a);
+				vec2 rim_uv = sample_uv + off;
+				if (align_sword) {
+					rim_uv = clamp(rim_uv, cell_min, cell_max);
+				}
+				rim = max(rim, texture(TEXTURE, rim_uv).a);
 			}
 		}
 		float edge = clamp(rim - col.a, 0.0, 1.0);
@@ -170,5 +197,8 @@ void fragment() {
 			}
 		}
 		COLOR = vec4(lit, alpha);
+	}
+	if (align_sword) {
+		COLOR *= weapon_modulate;
 	}
 }

@@ -1,15 +1,21 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene format=3]
 
-[ext_resource type="Script" path="res://scenes/effects/skill_seq/skill_seq.gd" id="1"]
+[ext_resource type="Script" path="res://scenes/effects/sect/piaomiao/piaomiao_video_effect.gd" id="1"]
 [ext_resource type="Texture2D" path="res://assets/sprites/skills/sects/piaomiao/tayun_bu.png" id="2"]
 
 [node name="SectSkillFrames" type="Node2D"]
 script = ExtResource("1")
 sheet = ExtResource("2")
-frames = 30
+frames = 41
 cols = 8
-rows = 4
-fps = 15.0
-scale_mul = 0.9
+rows = 6
+fps = 21.0
+scale_mul = 0.86
 additive = false
-ground_offset = 0.207581
+ground_offset = 0.21
+accent_origins = PackedVector2Array(0, -8)
+accent_color = Color(1, 0.87, 0.52, 1)
+accent_start = 0.6
+accent_spread = Vector2(50, 9)
+accent_drift = Vector2(38, -9)
+accent_sparks = 8

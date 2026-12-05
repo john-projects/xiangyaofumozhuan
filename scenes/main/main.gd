@@ -65,14 +65,15 @@ const DEBUG_TEAM := [
 const DEBUG_BENCHED := "燕如意"
 
 ## 调试开局装备：角色名 → 武器类型；全队共享随机等级，各自独立随机品质。
-## 开局自动买下并装上，省得每次手动去商人那儿点。
+## ⚠ 类型必须和对应武器模板的 req_characters 对得上：
+##   剑→陆孤鸣、扇→行修、刀→厉狂澜、爪→夜魑、杖→霓裳、枪→燕如意。
 const DEBUG_STARTER_WEAPON := {
 	"陆孤鸣": "sword",
-	"行修": "spear",
+	"行修": "fan",
 	"厉狂澜": "blade",
 	"夜魑": "claw",
-	"霓裳": "fan",
-	"燕如意": "staff",
+	"霓裳": "staff",
+	"燕如意": "spear",
 }
 
 
@@ -706,11 +707,10 @@ func _apply_debug_loadout() -> void:
 				nm, _colored_equipment_name(w), ItemBase.tier_name(q)])
 		if Global.coins < w.item_cost:
 			Global.coins += w.item_cost
-		if not buy_item(w):
+		var bought := _buy_item(w)
+		if bought == null:
 			push_warning("调试装备：%s 买不下 %s" % [nm, w.item_name])
 			continue
-		# 刚买的那件（roll 过的副本）在背包最后一个
-		var bought: ItemBase = Global.equipped_weapons[Global.equipped_weapons.size() - 1]
 		var st: UnitStats = null
 		for s in party:
 			if s != null and s.name == nm:
@@ -747,7 +747,7 @@ func show_map(result_text := "", from_map_id := "", restore_position := false) -
 		world.ready.connect(world.set_process.bind(false), CONNECT_ONE_SHOT)
 	world.auto_cast_plan = auto_cast_plan
 	world.deployed = deployed      # 上阵名单（引用语义；队伍管理面板要按它显示"上阵/下阵"）
-	world.setup(map, party, result_text, _map_names(), from_map_id, restore_position)
+	world.setup(map, party, result_text, _map_names(), from_map_id)
 	world.battle_requested.connect(enter_battle)
 	world.travel_requested.connect(travel_to)
 	world.back_to_title_requested.connect(show_title)
@@ -899,7 +899,7 @@ func _on_battle_ended(player_won: bool, battle: Battle) -> void:
 					lines.append("[绿色]%s[/绿色] 获得 [金色]经验 %d[/金色]" % [member.name, exp_gain])
 		lines.append_array(gained_lines)
 		for drop in battle.equipment_drops():
-			Global.equipped_weapons.append(drop)
+			_put_in_bag(drop)
 			lines.append("获得装备 %s" % _colored_equipment_name(drop))
 		_last_result = "\n".join(lines)
 	else:
@@ -1240,7 +1240,7 @@ static func item_can_buy(item: ItemBase, coins: int, p_equipped: Array[ItemBase]
 		return "这件东西不存在。"
 	if item.item_cost > 0 and coins < item.item_cost:
 		return "银两不够（需要 %d，现在 %d）。" % [item.item_cost, coins]
-	if p_equipped.size() >= BAG_SLOTS:
+	if _first_bag_space(p_equipped) >= BAG_SLOTS:
 		return "背包满了（%d 格都占着），先卖出或合成。" % BAG_SLOTS
 	return ""
 
@@ -1306,13 +1306,30 @@ static func roll_equipment(item: ItemBase) -> ItemBase:
 
 
 func buy_item(item: ItemBase) -> bool:
+	return _buy_item(item) != null
+
+
+func _buy_item(item: ItemBase) -> ItemBase:
 	if not item_can_buy(item, Global.coins, Global.equipped_weapons).is_empty():
-		return false
+		return null
+	var bought := roll_equipment(item)
+	_put_in_bag(bought)
 	Global.coins -= item.item_cost
-	# 装备要掷骰：复制一份模板、把属性在 0~上限 之间重新随机，再入包。
-	# 模板本身保持未掷骰状态，货架上继续显示区间。
-	Global.equipped_weapons.append(roll_equipment(item))
-	return true
+	return bought
+
+
+static func _first_bag_space(items: Array[ItemBase]) -> int:
+	var empty := items.find(null)
+	return empty if empty >= 0 else items.size()
+
+
+static func _put_in_bag(item: ItemBase) -> void:
+	var items := Global.equipped_weapons
+	var index := _first_bag_space(items)
+	if index == items.size():
+		items.append(item)
+	else:
+		items[index] = item
 
 
 ## 购买回调：成功则入包并让商店/背包按新状态重建；失败只写原因。
@@ -1354,13 +1371,17 @@ static func item_can_sell(item: ItemBase, p_equipped: Array[ItemBase]) -> String
 ## 卖出：从背包移除一件并把卖价加进 Global.coins（与 buy_item 同是背包写入点）。
 ## item_can_sell 按 path/name 判"有没有"，所以这里也要按同一套规则找出**真正在背包里的那一件**再删，
 ## 不能直接 erase(传入的引用)（等价不同实例会"加钱但没扣件"）。
-func sell_item(item: ItemBase) -> bool:
+func sell_item(item: ItemBase, bag_index := -1) -> bool:
 	if not item_can_sell(item, Global.equipped_weapons).is_empty():
 		return false
-	var index := _find_owned_index(Global.equipped_weapons, item)
-	if index < 0:
+	var items := Global.equipped_weapons
+	if bag_index < 0:
+		bag_index = _find_owned_index(items, item)
+	elif bag_index >= items.size() or items[bag_index] != item:
 		return false
-	Global.equipped_weapons.remove_at(index)
+	if bag_index < 0:
+		return false
+	items[bag_index] = null
 	Global.coins += item_sell_price(item)
 	return true
 
@@ -1370,12 +1391,13 @@ func sell_item(item: ItemBase) -> bool:
 static func _find_owned_index(p_equipped: Array[ItemBase], item: ItemBase) -> int:
 	if item == null:
 		return -1
+	var exact := p_equipped.find(item)
+	if exact >= 0:
+		return exact
 	for i in p_equipped.size():
 		var owned := p_equipped[i]
 		if owned == null:
 			continue
-		if owned == item:
-			return i
 		if not owned.resource_path.is_empty() and owned.resource_path == item.resource_path:
 			return i
 		if owned.item_name == item.item_name:
@@ -1384,7 +1406,7 @@ static func _find_owned_index(p_equipped: Array[ItemBase], item: ItemBase) -> in
 
 
 ## 卖出回调：成功后加钱出包并刷新商店/背包；失败只写原因。
-func _on_item_sell_requested(item: ItemBase) -> void:
+func _on_item_sell_requested(item: ItemBase, bag_index: int) -> void:
 	var world := _current_world_map()
 	var why := item_can_sell(item, Global.equipped_weapons)
 	if not why.is_empty():
@@ -1392,7 +1414,10 @@ func _on_item_sell_requested(item: ItemBase) -> void:
 			world.notify_shop_changed(why)
 		return
 	var price := item_sell_price(item)
-	sell_item(item)
+	if not sell_item(item, bag_index):
+		if world != null:
+			world.notify_shop_changed("这格里的装备已变动。")
+		return
 	if world != null:
 		world.notify_shop_changed("卖掉了 %s（+%d 银两）。" % [item.item_name, price])
 
@@ -1426,7 +1451,7 @@ static func equipment_in(character: UnitStats, slot_type: int) -> ItemBase:
 	return equipment_of(character).get(slot_type)
 
 
-## 能否给该角色穿这件：空串=能；规则为有角色、物品可装备、且在背包里。
+## 能否给该角色穿这件：空串=能；规则为有角色、物品可装备、且在背包里、角色限定匹配。
 static func item_can_equip(character: UnitStats, item: ItemBase) -> String:
 	if character == null:
 		return "现在没有选中角色。"
@@ -1436,22 +1461,36 @@ static func item_can_equip(character: UnitStats, item: ItemBase) -> String:
 		return "「%s」不能装备。" % item.item_name
 	if not Global.equipped_weapons.has(item):
 		return "背包里没有「%s」。" % item.item_name
+	# 角色限定：req_characters 逗号分隔（兼容中文逗号）；空串 = 不限。
+	var equipment := item as ItemEquipment
+	if equipment != null:
+		var raw := equipment.req_characters.replace("，", ",").strip_edges()
+		if not raw.is_empty():
+			var allowed: Array[String] = []
+			for part in raw.split(",", false):
+				var name := part.strip_edges()
+				if not name.is_empty():
+					allowed.append(name)
+			if not allowed.is_empty() and not allowed.has(character.name):
+				return "「%s」限定 %s 装备。" % [item.item_name, "、".join(allowed)]
 	return ""
 
 
-## 穿上：移出背包 item、旧装备放回背包，再写入角色栏位（交换语义，背包满也不会失败）。
+## 穿上：原背包格留空，或直接放入换下来的旧装备。
 ## 返回空串=成功，否则为原因；写 Global.equipped_weapons / equipment_by_character。
-static func equip_item(character: UnitStats, item: ItemBase) -> String:
+static func equip_item(character: UnitStats, item: ItemBase, bag_index := -1) -> String:
 	var why := item_can_equip(character, item)
 	if not why.is_empty():
 		return why
 	var slot_type: int = item.get_equip_type()
 	var key := character_key(character)
 	var slots: Dictionary = Global.equipment_by_character.get(key, {})
-	var old: ItemBase = slots.get(slot_type)
-	Global.equipped_weapons.erase(item)
-	if old != null:
-		Global.equipped_weapons.append(old)
+	var items := Global.equipped_weapons
+	if bag_index < 0:
+		bag_index = items.find(item)
+	if bag_index < 0 or bag_index >= items.size() or items[bag_index] != item:
+		return "这格里的装备已变动。"
+	items[bag_index] = slots.get(slot_type)
 	slots[slot_type] = item
 	Global.equipment_by_character[key] = slots      # 新角色第一次穿时要把这张表写回外层字典
 	return ""
@@ -1466,21 +1505,21 @@ static func unequip_slot(character: UnitStats, slot_type: int) -> String:
 	var item: ItemBase = slots.get(slot_type)
 	if item == null:
 		return "%s的%s栏现在是空的。" % [character.name, ItemBase.equip_type_name(slot_type)]
-	if Global.equipped_weapons.size() >= BAG_SLOTS:
+	if _first_bag_space(Global.equipped_weapons) >= BAG_SLOTS:
 		return "背包满了（%d 格都占着），先腾出一格再脱。" % BAG_SLOTS
 	slots.erase(slot_type)
 	if slots.is_empty():
 		Global.equipment_by_character.erase(key)     # 一点东西都没穿了就别留着空表
 	else:
 		Global.equipment_by_character[key] = slots
-	Global.equipped_weapons.append(item)
+	_put_in_bag(item)
 	return ""
 
 
 ## 背包点装备：给当前展示角色穿上并刷新背包；失败只写原因。
-func _on_equip_requested(character: UnitStats, item: ItemBase) -> void:
+func _on_equip_requested(character: UnitStats, item: ItemBase, bag_index: int) -> void:
 	var world := _current_world_map()
-	var why := equip_item(character, item)
+	var why := equip_item(character, item, bag_index)
 	var message := why
 	if message.is_empty():
 		message = "给%s穿上了「%s」（%s栏）。" % [character.name, item.item_name,
@@ -1536,11 +1575,11 @@ static func join_sect(character: UnitStats, sect_id: String) -> String:
 	var key := character_key(character)
 	Global.sect_by_character[key] = sect_id
 	# 拜入门派 = 立刻学会本门技能（每个都是 1 级）。
-	# 6 门结构：学 6 门；旧结构：学 2 被动 + 3 主动。
+	# 6 技能结构：学 6 个技能；旧结构：学 2 被动 + 3 主动。
 	var levels := {}
-	if Global.sect_uses_gates(sect_id):
-		for gate in Global.sect_gates(sect_id):
-			levels[String(gate["id"])] = 1
+	if Global.sect_uses_skills(sect_id):
+		for skill_def in Global.sect_skills(sect_id):
+			levels[String(skill_def["id"])] = 1
 	else:
 		for skill in Global.sect_passives(sect_id):
 			levels[String(skill["id"])] = 1
@@ -1556,7 +1595,7 @@ static func sect_skill_level(character: UnitStats, skill_id := "") -> int:
 		return 0
 	var sect_id := sect_of(character)
 	if not sect_id.is_empty():
-		_migrate_gate_levels(character, sect_id)
+		_migrate_skill_levels(character, sect_id)
 	var table: Dictionary = Global.sect_skill_levels_by_character.get(character_key(character), {})
 	if skill_id.is_empty():
 		# 不指定技能 → 返回"最低的那个"（给"这个人门派技能多少级"这类笼统文案用）
@@ -1569,11 +1608,10 @@ static func sect_skill_level(character: UnitStats, skill_id := "") -> int:
 	return int(table.get(skill_id, 0))
 
 
-## 旧"5 技能"存档 → 6 门结构的一次性迁移（按门派查表；未迁移门派直接跳过）。
-## 多个旧技能并入同一门时取最高等级；没有任何来源的门补 1 级（拜师时就该学会）。
-const GATE_MIGRATION := {
+## 旧"5 技能"存档 → 6 技能结构的一次性迁移（按门派查表；未迁移门派直接跳过）。
+## 多个旧技能并入同一个技能时取最高等级；没有任何来源的技能补 1 级（拜师时就该学会）。
+const SKILL_MIGRATION := {
 	"taixu": {
-		"taixu_jiandian": "taixu_yujian",
 		"taixu_shenjian": "taixu_yujian",
 		"jianxin_tongming": "taixu_jianzhen",
 		"sanchi_qingfeng": "taixu_jianzhen",
@@ -1609,26 +1647,26 @@ const GATE_MIGRATION := {
 }
 
 
-static func _migrate_gate_levels(character: UnitStats, sect_id: String) -> void:
-	if not Global.sect_uses_gates(sect_id):
+static func _migrate_skill_levels(character: UnitStats, sect_id: String) -> void:
+	if not Global.sect_uses_skills(sect_id):
 		return
-	var mapping: Dictionary = GATE_MIGRATION.get(sect_id, {})
+	var mapping: Dictionary = SKILL_MIGRATION.get(sect_id, {})
 	var key := character_key(character)
 	var table: Dictionary = Global.sect_skill_levels_by_character.get(key, {})
 	var changed := false
 	for old_id in mapping:
 		if not table.has(old_id):
 			continue
-		var gate_id := String(mapping[old_id])
-		table[gate_id] = maxi(int(table.get(gate_id, 0)), int(table[old_id]))
+		var skill_id := String(mapping[old_id])
+		table[skill_id] = maxi(int(table.get(skill_id, 0)), int(table[old_id]))
 		table.erase(old_id)
 		changed = true
 	if not changed:
 		return
-	for gate in Global.sect_gates(sect_id):
-		var gate_id := String(gate["id"])
-		if not table.has(gate_id):
-			table[gate_id] = 1
+	for skill_def in Global.sect_skills(sect_id):
+		var skill_id := String(skill_def["id"])
+		if not table.has(skill_id):
+			table[skill_id] = 1
 	Global.sect_skill_levels_by_character[key] = table
 
 
@@ -1723,9 +1761,9 @@ static func sect_skill_summary(character: UnitStats) -> String:
 	if sect_id.is_empty():
 		return "门派技能：拜入门派后自动学习"
 	var parts: Array[String] = []
-	if Global.sect_uses_gates(sect_id):
-		for gate in Global.sect_gates(sect_id):
-			parts.append("%s Lv.%d" % [gate["name"], sect_skill_level(character, String(gate["id"]))])
+	if Global.sect_uses_skills(sect_id):
+		for skill_def in Global.sect_skills(sect_id):
+			parts.append("%s Lv.%d" % [skill_def["name"], sect_skill_level(character, String(skill_def["id"]))])
 		return "门派技能：%s" % " · ".join(parts)
 	for skill in Global.sect_passives(sect_id) + Global.sect_actives(sect_id):
 		parts.append("%s Lv.%d" % [skill["name"], sect_skill_level(character, String(skill["id"]))])
@@ -1738,11 +1776,11 @@ static func sect_skill_details(character: UnitStats) -> String:
 	if sect_id.is_empty():
 		return "还没有门派 —— 去桃花村找五位掌门拜师。"
 	var lines: Array[String] = []
-	if Global.sect_uses_gates(sect_id):
-		for gate in Global.sect_gates(sect_id):
-			var level := sect_skill_level(character, String(gate["id"]))
-			lines.append("【%s】Lv.%d\n%s" % [gate["name"], level, gate["desc"]])
-			for spell in Global.sect_gate_spells(gate):
+	if Global.sect_uses_skills(sect_id):
+		for skill_def in Global.sect_skills(sect_id):
+			var level := sect_skill_level(character, String(skill_def["id"]))
+			lines.append("【%s】Lv.%d\n%s" % [skill_def["name"], level, skill_def["desc"]])
+			for spell in Global.sect_skill_spells(skill_def):
 				var unlocked := level >= int(spell.get("unlock", 1))
 				lines.append("　%s %s —— %s" % [
 						"✓" if unlocked else "（Lv.%d 解锁）" % int(spell["unlock"]),
@@ -1767,9 +1805,9 @@ func _on_join_sect_requested(character: UnitStats, sect_id: String) -> void:
 	var message := why
 	if message.is_empty():
 		var lines: Array[String] = ["%s拜入%s！" % [character.name, Global.sect_name(sect_id)]]
-		if Global.sect_uses_gates(sect_id):
-			for gate in Global.sect_gates(sect_id):
-				lines.append("学会 %s（Lv.%d）" % [gate["name"], sect_skill_level(character, String(gate["id"]))])
+		if Global.sect_uses_skills(sect_id):
+			for skill_def in Global.sect_skills(sect_id):
+				lines.append("学会 %s（Lv.%d）" % [skill_def["name"], sect_skill_level(character, String(skill_def["id"]))])
 		else:
 			for skill in Global.sect_passives(sect_id) + Global.sect_actives(sect_id):
 				lines.append("学会 %s（Lv.%d）" % [skill["name"], sect_skill_level(character, String(skill["id"]))])
@@ -1837,14 +1875,14 @@ static func player_skills(source: UnitStats) -> Array[SkillData]:
 		return source.skills
 	var merged: Array[SkillData] = []
 	merged.assign(source.skills)
-	# 6 门结构：按门等级展开"已解锁法术"。
-	if Global.sect_uses_gates(sect_id):
-		for gate in Global.sect_gates(sect_id):
-			var level := sect_skill_level(source, String(gate["id"]))
-			for spell in Global.sect_gate_spells(gate):
+	# 6 技能结构：按技能等级展开"已解锁法术"。
+	if Global.sect_uses_skills(sect_id):
+		for skill_def in Global.sect_skills(sect_id):
+			var level := sect_skill_level(source, String(skill_def["id"]))
+			for spell in Global.sect_skill_spells(skill_def):
 				if level < int(spell.get("unlock", 1)):
 					continue
-				var baked := _bake_gate_spell(sect_id, spell, level)
+				var baked := _bake_skill_spell(sect_id, spell, level)
 				if baked != null:
 					merged.append(baked)
 		return merged
@@ -1855,9 +1893,9 @@ static func player_skills(source: UnitStats) -> Array[SkillData]:
 	return merged
 
 
-## 6 门结构：按门等级烤一份法术副本。
-## 参数 spell：Global.sect_gates() 里的一项法术定义；level：所属门的等级。
-static func _bake_gate_spell(sect_id: String, spell: Dictionary, level: int) -> SkillData:
+## 6 技能结构：按技能等级烤一份法术副本。
+## 参数 spell：Global.sect_skills() 里的一项法术定义；level：所属技能的等级。
+static func _bake_skill_spell(sect_id: String, spell: Dictionary, level: int) -> SkillData:
 	if level <= 0:
 		return null
 	var resource := Global.sect_spell_resource(sect_id, String(spell["id"]))
@@ -1880,7 +1918,7 @@ static func _bake_gate_spell(sect_id: String, spell: Dictionary, level: int) -> 
 		# 配了溅射倍率的群攻（万剑归宗）不做整体衰减：主目标全额、其余按 ratio。
 		if baked.splash_power_ratio <= 0.0:
 			baked.power = baked.power * decay
-	# 增益数值按门等级成长（1 级基线 + 每级增量）
+	# 增益数值按技能等级成长（1 级基线 + 每级增量）
 	if not baked.buff_stat.is_empty():
 		baked.buff_value = baked.buff_value + baked.buff_per_level * float(level - 1)
 	if not baked.buff_stat2.is_empty():
@@ -1931,10 +1969,10 @@ static func attach_enemy_sect_skills(copy: UnitStats, sect_id: String, level: in
 		return
 	var merged: Array[SkillData] = []
 	merged.assign(copy.skills)
-	if Global.sect_uses_gates(sect_id):
-		for gate in Global.sect_gates(sect_id):
-			for spell in Global.sect_gate_spells(gate):
-				var baked := _bake_gate_spell(sect_id, spell, level)
+	if Global.sect_uses_skills(sect_id):
+		for skill_def in Global.sect_skills(sect_id):
+			for spell in Global.sect_skill_spells(skill_def):
+				var baked := _bake_skill_spell(sect_id, spell, level)
 				if baked != null:
 					merged.append(baked)
 		copy.skills = merged
@@ -1947,18 +1985,18 @@ static func attach_enemy_sect_skills(copy: UnitStats, sect_id: String, level: in
 
 
 ## 把门派被动按各自等级叠进**派生属性字典**（out = derived_stats() 的中间结果）。
-## 6 门结构（太虚剑宗）：每门本身就是一条被动（stat/per_level）；旧结构：passives 数组。
+## 6 技能结构（太虚剑宗）：每个技能本身就是一条被动（stat/per_level）；旧结构：passives 数组。
 ## 没入门派 / 该技能等级 0 的跳过。
 static func _apply_sect_passives_to_stats(out: Dictionary, character: UnitStats) -> void:
 	var sect_id := sect_of(character)
 	if sect_id.is_empty():
 		return
-	# 6 门结构：每门一条被动。
-	if Global.sect_uses_gates(sect_id):
-		for gate in Global.sect_gates(sect_id):
-			var level := sect_skill_level(character, String(gate["id"]))
+	# 6 技能结构：每个技能一条被动。
+	if Global.sect_uses_skills(sect_id):
+		for skill_def in Global.sect_skills(sect_id):
+			var level := sect_skill_level(character, String(skill_def["id"]))
 			if level > 0:
-				_apply_one_passive_to_stats(out, gate, level)
+				_apply_one_passive_to_stats(out, skill_def, level)
 		return
 	for skill in Global.sect_passives(sect_id):
 		var level := sect_skill_level(character, String(skill["id"]))
@@ -1966,7 +2004,7 @@ static func _apply_sect_passives_to_stats(out: Dictionary, character: UnitStats)
 			_apply_one_passive_to_stats(out, skill, level)
 
 
-## 把一条被动（stat / per_level）按等级叠进修好的派生值；旧被动和 6 门被动共用。
+## 把一条被动（stat / per_level）按等级叠进修好的派生值；旧被动和 6 技能被动共用。
 ## ⚠ 键名是 derived_stats() 的字典键（气血是 "hp"，不是 UnitStats 的 health）。
 static func _apply_one_passive_to_stats(out: Dictionary, skill: Dictionary, level: int) -> void:
 	var amount := float(skill.get("per_level", 0.0)) * level

@@ -1,6 +1,6 @@
 [gd_resource type="SpriteFrames" load_steps=32 format=3]
 
-[ext_resource type="Texture2D" path="res://assets/sprites/skills/sects/taixu/taixu_jiandian_gate.png" id="sheet"]
+[ext_resource type="Texture2D" path="res://assets/sprites/skills/sects/taixu/taixu_jiandian.png" id="sheet"]
 
 [sub_resource type="AtlasTexture" id="F0"]
 atlas = ExtResource("sheet")

@@ -16,7 +16,7 @@ const EquipmentSlot := preload("res://scenes/ui/equipment_slot.gd")
 ## 确认购买后 emit：参数是要买的道具（ItemBase 资源，不是节点）。
 signal buy_requested(item: ItemBase)
 ## 确认卖出后 emit（背包点选 → WorldMap → ask_sell() → 确认后发这个）；卖出规则属于 GameRoot。
-signal sell_requested(item: ItemBase)
+signal sell_requested(item: ItemBase, bag_index: int)
 ## 确认框开了/关了（true = 开着）。WorldMap 据此收起/放开背包格子的键盘焦点。
 signal confirm_changed(open: bool)
 ## 关掉面板回到地图。当前没有按钮发它（关闭靠 Esc / B），保留给以后加「关闭」类按钮用。
@@ -93,14 +93,13 @@ var _focus_before_confirm: Control = null
 var _pending: ItemBase = null
 ## 待确认的是"卖"（true）还是"买"（false）。确认框付款时按它分流。
 var _pending_is_sell := false
+var _pending_bag_index := -1
 ## 最近一次算出来的窗口尺寸（window_width() 给背包算并排偏移用）。
 var _window_size := Vector2.ZERO
 ## 当前焦点停在哪件商品上（item_key）。重建货架后用它把焦点抓回去。
 var _focus_key := ""
 ## 当前焦点格子在货架里的序号（找不到同款商品时按序号兜底）。
 var _focus_index := -1
-## 重建后要不要恢复滚动位置（首次打开时应回到顶部）。
-var _restore_scroll := false
 
 
 func _ready() -> void:
@@ -132,29 +131,33 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_apply_window_geometry)
 
 
-## 按"货架 + 银两 + 已持有"重建方格并显示（副作用：show、收确认框、重建 %Grid、滚动回顶、重算尺寸）。
-## 参数：p_title 名字；items 在卖的东西（顺序即显示顺序）；coins 只用于判买得起；owned 用于"持×n"。
-## ⚠ 刻意不清空 message_label：买完是先 show_message() 再 deferred 重建，清了就永远看不到提示。
+## 货架没换时只刷新价格颜色，保留选中的商品、当前页签与滚动位置。
 func show_shop(p_title: String, items: Array[ItemBase], coins: int,
 		owned: Array[ItemBase]) -> void:
-	# 先记下这次是重新打开还是买完重建：重建时保留滚动位置与选中格，
-	# 真正打开商店时才回到顶部、回到第一格。
 	var was_visible := visible
-	show()
-	_hide_confirm()          # 重建了货架，之前那件"待确认"的格子已经不存在了
-	title_label.text = p_title
-	_all_items = items
 	_coins = coins
 	_owned = owned
+	title_label.text = p_title
+	if was_visible and _all_items == items:
+		_refresh_price_colors()
+		return
+	show()
+	_hide_confirm()
+	_all_items.assign(items)
 	_rebuild_tabs()
 	_rebuild_shelf()
-	_restore_scroll = was_visible
-	if scroll != null:
-		# 重建（买完东西）时保留原来的滚动位置；真正"打开商店"时才回到顶部
-		if not _restore_scroll:
-			scroll.scroll_vertical = 0
+	if scroll != null and not was_visible:
+		scroll.scroll_vertical = 0
 	_apply_window_geometry()
 	_restore_focus(_visible_items())
+
+
+func _refresh_price_colors() -> void:
+	var items := _visible_items()
+	for index in _slots.size():
+		var tag := _slots[index].get_node(^"PriceTag") as Label
+		var affordable := GameRoot.item_can_buy(items[index], _coins, _owned).is_empty()
+		tag.add_theme_color_override(&"font_color", _price_ink(affordable))
 
 
 ## 按「部位」生成页签。只有一种部位时不显示页签条（武器商这种）。
@@ -396,15 +399,16 @@ func _ask_confirm(item: ItemBase) -> void:
 ## 背包点了某件东西 → 弹**卖出**确认框（WorldMap 调，它才知道现在是不是在交易）。
 ## 参数：item 要卖的道具；price 卖价（GameRoot.item_sell_price() 算好的，界面不自己算规则）。
 ## 兜底：没有确认框节点时直接 emit sell_requested（少一步确认，但功能在）。
-func ask_sell(item: ItemBase, price: int) -> void:
+func ask_sell(item: ItemBase, price: int, bag_index := -1) -> void:
 	if _pending != null:
 		return
 	if confirm_box == null or confirm_label == null:
 		push_warning("MerchantPanel：场景里找不到 %ConfirmBox —— 本次卖出跳过了确认框")
-		sell_requested.emit(item)
+		sell_requested.emit(item, bag_index)
 		return
 	confirm_label.text = "卖出「%s」？\n卖价 %d 银两　·　卖后共 %d 银两" % [
 		item.item_name, price, Global.coins + price]
+	_pending_bag_index = bag_index
 	_show_confirm(item, true)
 
 
@@ -433,10 +437,11 @@ func _confirm_pending() -> void:
 		return
 	var item := _pending
 	var is_sell := _pending_is_sell
+	var bag_index := _pending_bag_index
 	_hide_confirm()
 	SoundManager.play_sound(SoundManager.Sound.UI)
 	if is_sell:
-		sell_requested.emit(item)
+		sell_requested.emit(item, bag_index)
 	else:
 		buy_requested.emit(item)
 
@@ -445,8 +450,11 @@ func _confirm_pending() -> void:
 ## 副作用：清待处理项、hide()、恢复货架焦点、emit confirm_changed(false)。
 ## ⚠ 只负责"收起"，**不 emit 买卖请求** —— 请求由 _confirm_pending() 发，取消走这里就只是取消。
 func _hide_confirm() -> void:
+	if _pending == null:
+		return
 	_pending = null
 	_pending_is_sell = false
+	_pending_bag_index = -1
 	if confirm_box != null:
 		confirm_box.hide()
 	_set_shelf_focus_enabled(true)
@@ -454,12 +462,12 @@ func _hide_confirm() -> void:
 	#    必须显式还回货架，否则取消之后方向键就没反应了。
 	var back := _focus_before_confirm
 	_focus_before_confirm = null
+	confirm_changed.emit(false)
 	if back != null and is_instance_valid(back) and back.is_visible_in_tree() \
 			and back.focus_mode != Control.FOCUS_NONE:
 		back.grab_focus()
 	elif not _slots.is_empty():
 		(_slots[0] as Control).grab_focus()
-	confirm_changed.emit(false)
 
 
 ## 货架格子能不能被键盘选中。
@@ -533,7 +541,7 @@ func _make_tag(text: String, is_owned: bool, affordable: bool) -> Label:
 	tag.add_theme_stylebox_override("normal", _tag_style())
 	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	tag.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	var ink := Color("#b9d3ea") if is_owned else (Color("#edd6ac") if affordable else Color("#f3a596"))
+	var ink := Color("#b9d3ea") if is_owned else _price_ink(affordable)
 	tag.add_theme_color_override("font_color", ink)
 	# 定位：锚在角上（左上 / 右下），尺寸固定，不参与容器布局
 	if is_owned:
@@ -555,6 +563,10 @@ func _make_tag(text: String, is_owned: bool, affordable: bool) -> Label:
 		tag.offset_top = -(TAG_HEIGHT + TAG_BOTTOM_INSET)
 		tag.offset_bottom = -TAG_BOTTOM_INSET
 	return tag
+
+
+static func _price_ink(affordable: bool) -> Color:
+	return Color("#edd6ac") if affordable else Color("#f3a596")
 
 
 ## 角标的底色样式（深色半透明 + 圆角，保证压在任何图标上都看得清）。

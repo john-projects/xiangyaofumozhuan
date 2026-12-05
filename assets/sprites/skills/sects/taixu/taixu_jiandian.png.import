@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cy6yqbjxdnxtu"
-path="res://.godot/imported/taixu_jiandian_gate_icon.png-8bc34b2e8c477963bd32e9373eb54920.ctex"
+uid="uid://byd7vl6o1pcfy"
+path="res://.godot/imported/taixu_jiandian.png-ffafe4f6e76dd57cb6bbf8b03a5bc4b1.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/skills/sects/taixu/taixu_jiandian_gate_icon.png"
-dest_files=["res://.godot/imported/taixu_jiandian_gate_icon.png-8bc34b2e8c477963bd32e9373eb54920.ctex"]
+source_file="res://assets/sprites/skills/sects/taixu/taixu_jiandian.png"
+dest_files=["res://.godot/imported/taixu_jiandian.png-ffafe4f6e76dd57cb6bbf8b03a5bc4b1.ctex"]
 
 [params]
 

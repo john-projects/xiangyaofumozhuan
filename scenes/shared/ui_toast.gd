@@ -20,6 +20,8 @@ const HOLD := 1.5
 const FADE := 0.35
 ## 标准宽度（像素）。
 const WIDTH := 720.0
+## 底板保留 80% 不透明度，文字清晰可读。
+const BACKGROUND_OPACITY := 0.80
 ## 文字金色、黑色描边 —— 底板调透之后仍然清楚。
 const TEXT_COLOR := Color(1.0, 0.88, 0.60, 1.0)
 const OUTLINE_COLOR := Color(0.03, 0.02, 0.01, 0.9)
@@ -54,9 +56,8 @@ static func make_label(text: String) -> RichTextLabel:
 ## 一条完整的提示弹窗（底板 + 文字）。调用方负责 add_child 与生命周期。
 static func make_box(text: String) -> PanelContainer:
 	var box := PanelContainer.new()
-	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.theme = Paper.THEME
-	Paper.bind(box, func(): box.add_theme_stylebox_override("panel", make_style()))
+	Paper.bind(box, func(): apply_style(box))
 	box.add_child(make_label(text))
 	return box
 
@@ -66,6 +67,7 @@ static func apply_style(container: PanelContainer) -> void:
 	if container != null:
 		container.add_theme_stylebox_override("panel", make_style())
 		container.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		container.self_modulate.a = BACKGROUND_OPACITY
 
 
 ## 套样式的文字标签版本（场景里已有的 Label）。

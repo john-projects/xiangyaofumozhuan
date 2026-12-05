@@ -1,4 +1,4 @@
-﻿## Global —— 全局状态与全局资源表（autoload 单例，project.godot 里以脚本形式注册）。
+## Global —— 全局状态与全局资源表（autoload 单例，project.godot 里以脚本形式注册）。
 ## 职责：公共 preload / 稀有度配色与样式 / 金币与背包、装备等运行时状态 / 资源扫描 / UI 工具函数。
 ## ⚠ 状态跨场景存活：开新档必须像 GameRoot.start_new_game() 那样逐项手动清空。
 ## ⚠ preload 在编译期绑定，路径改名或删除会直接报错。
@@ -69,7 +69,7 @@ const SECT_SKILLS := {
 			{
 				"id": "taixu_yujian", "name": "御剑诀", "stat": "damage", "per_level": 4.0,
 				"lore": "开派祖师陆太虚在东海观潮，见浪头碎于礁石而剑意自生，归来立下御剑一脉。此法看似只练臂力，实为万剑之根，太虚弟子终身不离。",
-				"desc": "御剑淬锋，每级增物攻四点，满阶四百。剑修诸法皆以物攻为基，此门当先。",
+				"desc": "御剑淬锋，每级增物攻四点，满阶四百。剑修诸法皆以物攻为基，此技当先。",
 				"effect": "每级物攻 +4，满级 +400。",
 				"spells": [
 					{"id": "sanchi_qingfeng", "name": "三尺青锋", "unlock": 1,
@@ -149,9 +149,9 @@ const SECT_SKILLS := {
 				],
 			},
 			{
-				"id": "taixu_jiandian_gate", "name": "太虚剑典", "stat": "crit_rate", "per_level": 0.15,
+				"id": "taixu_jiandian", "name": "太虚剑典", "stat": "crit_rate", "per_level": 0.15,
 				"lore": "太虚祖师飞升前留下一页残章，历代宗主只敢续写，不敢改字。典中无招，只论何时出剑，是太虚弟子的最后一道门槛。",
-				"desc": "太虚剑典，每级增暴击零点一五成，满阶一成五。剑出见血，此门定生死。",
+				"desc": "太虚剑典，每级增暴击零点一五成，满阶一成五。剑出见血，此技定生死。",
 				"effect": "每级暴击率 +0.15%，满级 +15%。",
 				"spells": [
 					{"id": "taixu_shenjian", "name": "太虚神剑", "unlock": 90,
@@ -367,7 +367,7 @@ const SECT_SKILLS := {
 			{
 				"id": "wanyao_baicao", "name": "百草心经", "stat": "spell_damage", "per_level": 3.5,
 				"lore": "万药谷开谷祖师本是个走方郎中，尝遍百草后写下这部心经。此法既是疗愈之基，也是毒术之源，谷中弟子人人要背。",
-				"desc": "百草入药，每级增法攻三点五，满阶三百五。疗愈与毒伤，皆出此门。",
+				"desc": "百草入药，每级增法攻三点五，满阶三百五。疗愈与毒伤，皆出此技。",
 				"effect": "每级法攻 +3.5，满级 +350。",
 				"spells": [
 					{"id": "huichun_jue", "name": "回春诀", "unlock": 1,
@@ -549,7 +549,7 @@ const SECT_SKILLS := {
 			{
 				"id": "xingluo_tianshu", "name": "星罗天书", "stat": "crit_damage_bonus", "per_level": 0.3,
 				"lore": "星罗教供奉的一部无字天书，历代教主以血为墨，在书页上写下自己的杀招。此法练暴伤，配合星蚀减防，打出的数字最高。",
-				"desc": "星罗天书，每级增暴伤零点三成，满阶三成。星蚀减防，此门增伤，合为绝杀。",
+				"desc": "星罗天书，每级增暴伤零点三成，满阶三成。星蚀减防，此技增伤，合为绝杀。",
 				"effect": "每级暴击伤害 +0.3%，满级 +30%。",
 				"spells": [
 					{"id": "suixing_mieshi", "name": "碎星灭世诀", "unlock": 90,
@@ -584,6 +584,7 @@ var exp_by_character: Dictionary = {}
 var main_player_selected: UnitStats                   # 当前主角的角色数据（GameRoot.start_game_with_defaults 写入）。只是 Resource，没有实例化成节点
 
 ## 背包内容（全队共用，ItemBase 数组）。穿在身上的不在这里；卖出 / 穿戴由 GameRoot 增删。
+## 背包格位。数组中的 null 表示原位置留空。
 var equipped_weapons: Array[ItemBase]
 
 ## 每个角色各自的装备：角色键 → { ItemBase.EquipType: ItemBase }。用 resource_path 作键，重载后仍能对上。
@@ -919,9 +920,9 @@ func sect_actives(sect_id: String) -> Array:
 ## 全部技能的显示名（被动在前、主动在后）。
 func sect_skill_names(sect_id: String) -> Array[String]:
 	var out: Array[String] = []
-	if sect_uses_gates(sect_id):
-		for gate in sect_gates(sect_id):
-			out.append(String(gate["name"]))
+	if sect_uses_skills(sect_id):
+		for skill_def in sect_skills(sect_id):
+			out.append(String(skill_def["name"]))
 		return out
 	for skill in sect_passives(sect_id):
 		out.append(String(skill["name"]))
@@ -930,44 +931,44 @@ func sect_skill_names(sect_id: String) -> Array[String]:
 	return out
 
 
-## ── 6 门技能结构（太虚剑宗先转，其余门派仍用 passives/actives）──
+## ── 6 技能结构（太虚剑宗先转，其余门派仍用 passives/actives）──
 
-## 这个门派是否使用"6 门技能 + 法术"结构。
-func sect_uses_gates(sect_id: String) -> bool:
+## 这个门派是否使用"6 个技能 + 法术"结构。
+func sect_uses_skills(sect_id: String) -> bool:
 	return sect_skill_table(sect_id).has("skills")
 
 
-## 6 门技能数组。
-func sect_gates(sect_id: String) -> Array:
+## 6 个技能（技能定义数组）。
+func sect_skills(sect_id: String) -> Array:
 	return sect_skill_table(sect_id).get("skills", [])
 
 
-## 按 id 找一门技能（找不到返回空字典）。
-func sect_gate(sect_id: String, gate_id: String) -> Dictionary:
-	for gate in sect_gates(sect_id):
-		if String(gate.get("id", "")) == gate_id:
-			return gate
+## 按 id 找一个技能（找不到返回空字典）。
+func sect_skill(sect_id: String, skill_id: String) -> Dictionary:
+	for skill_def in sect_skills(sect_id):
+		if String(skill_def.get("id", "")) == skill_id:
+			return skill_def
 	return {}
 
 
-## 一门技能下的法术数组。
-func sect_gate_spells(gate: Dictionary) -> Array:
-	return gate.get("spells", [])
+## 一个技能下的法术数组。
+func sect_skill_spells(skill_def: Dictionary) -> Array:
+	return skill_def.get("spells", [])
 
 
-## 按 id 找法术定义（返回副本，附 gate_id / gate_name）。
+## 按 id 找法术定义（返回副本，附 skill_id / skill_name）。
 func sect_spell_def(sect_id: String, spell_id: String) -> Dictionary:
-	for gate in sect_gates(sect_id):
-		for spell in sect_gate_spells(gate):
+	for skill_def in sect_skills(sect_id):
+		for spell in sect_skill_spells(skill_def):
 			if String(spell.get("id", "")) == spell_id:
 				var out: Dictionary = spell.duplicate()
-				out["gate_id"] = String(gate.get("id", ""))
-				out["gate_name"] = String(gate.get("name", ""))
+				out["skill_id"] = String(skill_def.get("id", ""))
+				out["skill_name"] = String(skill_def.get("name", ""))
 				return out
 	return {}
 
 
-## 6 门结构下：法术 .tres 路径。优先 spell_<id>.tres，兼容旧的 skill_<id>.tres。
+## 6 技能结构下：法术 .tres 路径。优先 spell_<id>.tres，兼容旧的 skill_<id>.tres。
 func sect_spell_scene_path(sect_id: String, spell_id: String) -> String:
 	var base := "res://resources/skills/sect_skills/%s/" % sect_id
 	var path := base + "spell_%s.tres" % spell_id
@@ -979,7 +980,7 @@ func sect_spell_scene_path(sect_id: String, spell_id: String) -> String:
 	return ""
 
 
-## 6 门结构下：加载法术的 SkillData（带缓存；找不到返回 null）。
+## 6 技能结构下：加载法术的 SkillData（带缓存；找不到返回 null）。
 func sect_spell_resource(sect_id: String, spell_id: String) -> SkillData:
 	var key := "%s/%s" % [sect_id, spell_id]
 	if _sect_skill_cache.has(key):

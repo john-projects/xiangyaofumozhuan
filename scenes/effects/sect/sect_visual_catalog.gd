@@ -8,7 +8,7 @@ const ART := {
 	"piaomiao_xuanbing": ["res://assets/sprites/skills/sects/piaomiao/piaomiao_xuanbing.tres", "res://assets/sprites/skills/sects/piaomiao/piaomiao_xuanbing_icon.png", 147],
 	"piaomiao_yunhai": ["res://assets/sprites/skills/sects/piaomiao/piaomiao_yunhai.tres", "res://assets/sprites/skills/sects/piaomiao/piaomiao_yunhai_icon.png", 147],
 	"shihun_lianzhan": ["res://assets/sprites/skills/sects/xingluo/shihun_lianzhan.tres", "res://assets/sprites/skills/sects/xingluo/shihun_lianzhan_icon.png", 147],
-	"taixu_jiandian_gate": ["res://assets/sprites/skills/sects/taixu/taixu_jiandian_gate.tres", "res://assets/sprites/skills/sects/taixu/taixu_jiandian_gate_icon.png", 147],
+	"taixu_jiandian": ["res://assets/sprites/skills/sects/taixu/taixu_jiandian.tres", "res://assets/sprites/skills/sects/taixu/taixu_jiandian_icon.png", 147],
 	"taixu_jianyi": ["res://assets/sprites/skills/sects/taixu/taixu_jianyi.tres", "res://assets/sprites/skills/sects/taixu/taixu_jianyi_icon.png", 147],
 	"taixu_jianzhen": ["res://assets/sprites/skills/sects/taixu/taixu_jianzhen.tres", "res://assets/sprites/skills/sects/taixu/taixu_jianzhen_icon.png", 147],
 	"taixu_shenfa": ["res://assets/sprites/skills/sects/taixu/taixu_shenfa.tres", "res://assets/sprites/skills/sects/taixu/taixu_shenfa_icon.png", 147],

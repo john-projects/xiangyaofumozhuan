@@ -303,13 +303,13 @@ func _ready() -> void:
 
 ### 门派技能
 
-每个门派 **2 个被动 + 3 个主动**，表在 `Global.SECT_SKILLS`（一个门派一项，字段见文件注释）。
+每个门派 **6 个技能 + 11 个法术**，表在 `Global.SECT_SKILLS`（一个门派一项，字段见文件注释）。
 
 - **拜入即学会**：`GameRoot.join_sect()` 成功后写
-  `Global.sect_skill_levels_by_character[角色键] = { 技能 id: 1, … }` —— 本门 5 个技能**各 1 级**。
+  `Global.sect_skill_levels_by_character[角色键] = { 技能 id: 1, … }` —— 全部技能**各 1 级**。
 - **等级是每个技能各自的**（`{技能 id: 等级}`），最高 `Global.SECT_SKILL_MAX_LEVEL = 100`；
   **不再随玩家升级自动涨**，只能在属性面板的「技能」页花**经验 + 金币**升（见下）。
-- **被动真的生效**：`_make_player_team()` 里 `_apply_sect_passives()` **按每个被动自己的等级**把加成叠到战斗副本上。
+- **被动真的生效**：`_make_player_team()` 里 `_apply_sect_passives_to_stats()` **按每个技能自己的等级**把加成叠到战斗副本上。
   目前支持的加成类型：`damage_pct / hp_pct / crit_rate / crit_damage_bonus / speed / defense /
   spell_damage / healing / seal_hit`（对应 `UnitStats` 的字段；暴击率这一项 `BattleUnit.roll_crit()`
   已经会读 `stats.crit_rate`）。

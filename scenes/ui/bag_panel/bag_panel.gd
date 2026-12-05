@@ -12,7 +12,7 @@ const ValueField := preload("res://styles/value_field.gd")
 ## 由 WorldMap._setup_overlays() 实例化后挂在 UI（CanvasLayer）下。
 
 ## 背包格子被点。卖还是穿由 WorldMap 按交易界面是否打开分流；item 是 ItemBase，兼容新装备类型。
-signal item_activated(item: ItemBase)
+signal item_activated(item: ItemBase, bag_index: int)
 
 ## 已穿装备的栏位被点：请求脱下放回背包。参数是 ItemBase.EquipType 成员值。
 signal unequip_requested(slot_type: int)
@@ -21,6 +21,7 @@ signal unequip_requested(slot_type: int)
 signal character_view_changed(character: UnitStats)
 
 signal sort_requested
+signal filter_changed
 
 ## 关闭请求：留给以后的关闭按钮，WorldMap 已接好。
 signal close_requested
@@ -49,6 +50,9 @@ const EQUIP_LAYOUT: Array[int] = [
 	ItemBase.EquipType.RING,
 	ItemBase.EquipType.EARRING,
 ]
+const FILTER_ALL := -1
+const FILTER_EQUIPMENT := ItemBase.EquipType.NONE
+const WEAPON_FILTER_BASE := 100
 ## 装备栏边长。比背包格子大：形象框要保持竖长，装备栏也更醒目。
 const EQUIP_SLOT_SIZE := 84.0
 ## 形象框尺寸；高度 = 一列装备栏叠起来（4 个 × 84 + 3 × 间距）。
@@ -97,6 +101,8 @@ const UiToast := preload("res://scenes/shared/ui_toast.gd")
 @onready var grid: GridContainer = %Grid
 @onready var grid_padding: MarginContainer = %GridPadding
 @onready var sort_button: Button = %SortButton
+@onready var all_filter_button: Button = %AllFilterButton
+@onready var equipment_type_filter: OptionButton = %EquipmentTypeFilter
 ## 角色区节点可能缺失（场景被旧副本覆盖），缺失就整块跳过。
 @onready var player_view: TextureRect = get_node_or_null(^"%PlayerView") as TextureRect
 @onready var player_fallback: Label = get_node_or_null(^"%PlayerFallback") as Label
@@ -113,6 +119,8 @@ var scroll: ScrollContainer
 
 ## 焦点环：只含有东西的背包格子。
 var _slots: Array[Control] = []
+var _items: Array[ItemBase] = []
+var _active_filter := FILTER_ALL
 ## 已穿装备的装备栏（空栏位 disabled，不进焦点环）。
 var _equip_slots: Array[Control] = []
 var _balance_field := ValueField.new()
@@ -150,6 +158,7 @@ func _ready() -> void:
 	Paper.bind(%GridFrame, _style_grid_frame)
 	sort_button.add_theme_font_override("font", _balance_field.value_font)
 	sort_button.pressed.connect(sort_requested.emit)
+	_setup_filters()
 	Paper.add_shortcut($Panel/Margin/VBox, "B", "关闭背包")
 	_ensure_scroll()          # 内部会把"可见行数 / 跟随焦点 / 禁横向滚动"都配好
 	_build_equip_slots()
@@ -177,29 +186,104 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_apply_window_geometry)
 
 
-## 按背包内容重建方格并显示。items 只读；capacity 是总格数（空格也画）；members 是团队名册（引用）。
-## 副作用：show、刷新银两/格数/装备栏、清空重建 %Grid、滚动回顶、重算窗口。
-## ⚠ 不重置 _view_index、不清提示文字（买卖会连续重建）；要重置请显式调 reset_view() / clear_message()。
+## 按格位刷新背包。背包打开期间复用格子与滚动位置。
 func show_bag(items: Array[ItemBase], capacity: int, members: Array[UnitStats] = []) -> void:
+	var was_visible := visible
 	show()
+	_items = items
+	if not was_visible:
+		_active_filter = FILTER_ALL
+		_refresh_filter_buttons()
 	_party = members
 	# 名册可能变短（有人被移出团队）：下标越界就退回第一个人，避免展示/穿装备落到空角色上。
 	if _view_index < 0 or _view_index >= _party.size():
 		_view_index = 0
 	_refresh_player_view()
 	_refresh_equip_slots()    # 装备栏显示的是"当前展示的角色"那一套
-	count_label.text = "背包　%d/%d" % [items.size(), capacity]
+	count_label.text = "背包　%d/%d" % [items.size() - items.count(null), capacity]
 	refresh_coins()
-	_slots.clear()
-	for child in grid.get_children():
-		grid.remove_child(child)
-		child.queue_free()
-	for index in capacity:
-		var item: ItemBase = items[index] if index < items.size() else null
-		grid.add_child(_make_slot(item))
+	if grid.get_child_count() != capacity:
+		for child in grid.get_children():
+			grid.remove_child(child)
+			child.queue_free()
+		for _index in capacity:
+			grid.add_child(_make_slot())
+	_refresh_grid()
 	_refresh_sort_button()
-	scroll.scroll_vertical = 0        # 每次打开都回到顶部
+	if not was_visible:
+		scroll.scroll_vertical = 0
 	_apply_window_geometry()
+
+
+func _setup_filters() -> void:
+	for button in [all_filter_button, equipment_type_filter]:
+		button.add_theme_font_override("font", _balance_field.value_font)
+	var popup := equipment_type_filter.get_popup()
+	popup.add_theme_font_size_override("font_size", 17)
+	equipment_type_filter.add_item("所有装备", FILTER_EQUIPMENT)
+	for weapon_type in range(1, ItemEquipment.WEAPON_TYPE_NAMES.size()):
+		equipment_type_filter.add_item(ItemEquipment.weapon_type_name(weapon_type), WEAPON_FILTER_BASE + weapon_type)
+	for equip_type in EQUIP_LAYOUT:
+		if equip_type != ItemBase.EquipType.WEAPON:
+			equipment_type_filter.add_item(ItemBase.equip_type_name(equip_type), equip_type)
+	all_filter_button.pressed.connect(_set_filter.bind(FILTER_ALL))
+	popup.about_to_popup.connect(func() -> void:
+		if _active_filter == FILTER_ALL:
+			_set_filter(FILTER_EQUIPMENT))
+	equipment_type_filter.item_selected.connect(func(index: int) -> void:
+		_set_filter(equipment_type_filter.get_item_id(index)))
+	visibility_changed.connect(func() -> void:
+		if not is_visible_in_tree():
+			popup.hide())
+	_refresh_filter_buttons()
+
+
+func _set_filter(filter: int) -> void:
+	if not _slot_focus_enabled:
+		return
+	var changed := filter != _active_filter
+	_active_filter = filter
+	_refresh_filter_buttons()
+	if changed:
+		TooltipManager.hide_tip()
+		_refresh_grid()
+		scroll.scroll_vertical = 0
+		filter_changed.emit()
+
+
+func _refresh_filter_buttons() -> void:
+	all_filter_button.set_pressed_no_signal(_active_filter == FILTER_ALL)
+	var index := equipment_type_filter.get_item_index(maxi(FILTER_EQUIPMENT, _active_filter))
+	equipment_type_filter.select(index)
+	equipment_type_filter.text = "装备" if index == 0 else "装备 · %s" % equipment_type_filter.get_item_text(index)
+
+
+func _matches_filter(item: ItemBase) -> bool:
+	if _active_filter == FILTER_ALL:
+		return true
+	if item == null:
+		return false
+	var equip_type := item.get_equip_type()
+	if _active_filter == FILTER_EQUIPMENT:
+		return item.item_type == ItemBase.ItemType.EQUIPMENT or equip_type != ItemBase.EquipType.NONE
+	if _active_filter >= WEAPON_FILTER_BASE:
+		var equipment := item as ItemEquipment
+		return (equip_type == ItemBase.EquipType.WEAPON and equipment != null
+				and equipment.weapon_type == _active_filter - WEAPON_FILTER_BASE)
+	return equip_type == _active_filter
+
+
+func _refresh_grid() -> void:
+	_slots.clear()
+	# 筛选只改变展示顺序，点击时仍使用原背包下标（交易和穿戴都要精确定位）。
+	var indices: Array[int] = []
+	for index in _items.size():
+		if _matches_filter(_items[index]):
+			indices.append(index)
+	for cell in grid.get_child_count():
+		var bag_index := indices[cell] if cell < indices.size() else -1
+		var item := _items[bag_index] if bag_index >= 0 else null
+		_refresh_grid_slot(grid.get_child(cell) as Button, item, bag_index)
 
 
 ## 把"正在看谁"重置回主角（打开背包时调；买卖引起的重建不调）。
@@ -250,11 +334,15 @@ func set_slot_focus_enabled(enabled: bool) -> void:
 	for button in [prev_button, next_button]:
 		if button != null and not button.disabled:
 			button.focus_mode = mode
+	for button in [all_filter_button, equipment_type_filter]:
+		button.disabled = not enabled
+	if not enabled:
+		equipment_type_filter.get_popup().hide()
 	_refresh_sort_button()
 
 
 func _refresh_sort_button() -> void:
-	sort_button.disabled = not _slot_focus_enabled or _slots.size() < 2
+	sort_button.disabled = not _slot_focus_enabled or _items.size() - _items.count(null) < 2
 
 
 ## 在信息行显示一句提示（留给卖出 / 合成）。
@@ -270,6 +358,8 @@ func focus_ring() -> Array[Control]:
 	for button in [prev_button, next_button]:
 		if button != null and not button.disabled:
 			out.append(button)
+	if _slot_focus_enabled:
+		out.append_array([all_filter_button, equipment_type_filter])
 	if not sort_button.disabled:
 		out.append(sort_button)
 	return out
@@ -310,13 +400,15 @@ func _make_equip_slot(slot_type: int) -> Button:
 	# 空栏位显示部位名。
 	EquipmentSlot.add_type_label(slot, slot_type)
 	# 点一下 = 请求脱下（能不能脱、脱到哪由 GameRoot.unequip_slot() 判定）
-	slot.pressed.connect(func() -> void: unequip_requested.emit(slot_type))
+	slot.pressed.connect(func() -> void:
+		if slot.has_meta(&"item"):
+			unequip_requested.emit(slot_type))
 	# 悬停 / 键盘焦点弹属性卡。⚠ 这里**不能**把 item 绑定进去：换角色/换装备后 item 会变，
 	# 而事件只连一次 —— 所以用函数调用，在弹出那一刻现取。
 	slot.mouse_entered.connect(func() -> void: _show_equip_tip(slot, slot_type))
 	slot.mouse_exited.connect(TooltipManager.hide_tip)
 	slot.focus_entered.connect(func() -> void: _show_equip_tip(slot, slot_type))
-	slot.focus_exited.connect(TooltipManager.hide_tip)
+	slot.focus_exited.connect(_on_slot_focus_exited.bind(slot))
 	return slot
 
 
@@ -338,15 +430,12 @@ func _refresh_equip_slot(slot: Button, slot_type: int) -> void:
 	var tag := slot.get_node_or_null("SlotTypeLabel") as Label
 	var character := current_character()
 	var item: ItemBase = GameRoot.equipment_in(character, slot_type)
+	slot.set_meta(&"item", item)
 	if tag != null:
 		tag.visible = item == null
 
 	if item == null:
-		slot.icon = null
-		slot.disabled = true
-		slot.focus_mode = Control.FOCUS_NONE
-		slot.add_theme_stylebox_override("disabled",
-				EquipmentSlot.style(Paper.PALE_EDGE, Paper.INSET))
+		_style_empty_slot(slot)
 		EquipmentSlot.update_type_label(tag, false)
 		# 空栏位没有属性卡，用原生 tooltip 说明这个坑位怎么用（提到当前是谁的栏位）
 		var who: String = character.name if character != null else "角色"
@@ -705,39 +794,73 @@ func _ensure_scroll() -> void:
 	scroll.custom_minimum_size.y = SLOT_SIZE
 
 
-## 造一个背包格子。item 为 null 时是空格子（暗色、不可点、不可聚焦）；有东西则画图标 + 稀有度描边 + 属性卡。
-## 点一下 emit item_activated，卖 / 穿由 WorldMap 分流。
-func _make_slot(item: ItemBase) -> Button:
+func _make_slot() -> Button:
 	var slot := Button.new()
 	slot.name = "Slot"
 	slot.custom_minimum_size = Vector2(SLOT_SIZE, SLOT_SIZE)
-	slot.focus_mode = Control.FOCUS_ALL
-	# 空格子：不可点、不可聚焦，只留一个暗描边当"格位"
-	if item == null:
-		slot.disabled = true
-		slot.add_theme_stylebox_override("disabled", EquipmentSlot.style(Paper.PALE_EDGE, Paper.INSET))
-		return slot
-
-	slot.icon = EquipmentSlot.icon_for(item.item_icon)
 	slot.expand_icon = true
 	slot.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	EquipmentSlot.apply_quality_style(slot, item.item_tier)
-
-	# 悬停 / 键盘焦点都弹同一张属性卡（TooltipManager 会把卡片锚到这个格子的右上角）
-	slot.mouse_entered.connect(TooltipManager.show_for_control.bind(slot, item))
+	slot.mouse_entered.connect(_show_grid_tip.bind(slot))
 	slot.mouse_exited.connect(TooltipManager.hide_tip)
-	slot.focus_entered.connect(TooltipManager.show_for_control.bind(slot, item))
-	slot.focus_exited.connect(TooltipManager.hide_tip)
-	# 点一下 = 发"这个格子被点了"（卖还是穿，由 WorldMap 按交易界面开没开决定）
-	slot.pressed.connect(_on_slot_pressed.bind(item))
-	_slots.append(slot)
+	slot.focus_entered.connect(_show_grid_tip.bind(slot))
+	slot.focus_exited.connect(_on_slot_focus_exited.bind(slot))
+	slot.pressed.connect(_on_slot_pressed.bind(slot))
 	return slot
 
 
-## 背包格子被点：播音效并 emit item_activated。
-func _on_slot_pressed(item: ItemBase) -> void:
+func _refresh_grid_slot(slot: Button, item: ItemBase, bag_index: int) -> void:
+	var previous := _slot_item(slot)
+	slot.set_meta(&"item", item)
+	slot.set_meta(&"bag_index", bag_index)
+	if item == null:
+		_style_empty_slot(slot)
+	else:
+		slot.icon = EquipmentSlot.icon_for(item.item_icon)
+		slot.disabled = false
+		slot.focus_mode = Control.FOCUS_ALL if _slot_focus_enabled else Control.FOCUS_NONE
+		EquipmentSlot.apply_quality_style(slot, item.item_tier)
+		_slots.append(slot)
+	if slot.has_focus() and previous != item:
+		_show_grid_tip(slot)
+
+
+## 刚穿戴、脱下或卖掉物品时，空格保留焦点，移开后恢复为普通空位。
+func _style_empty_slot(slot: Button) -> void:
+	slot.icon = null
+	var focused := slot.has_focus() and _slot_focus_enabled
+	var empty := EquipmentSlot.style(Paper.PALE_EDGE, Paper.INSET)
+	slot.add_theme_stylebox_override(&"disabled", empty)
+	if focused:
+		for state in [&"normal", &"hover", &"pressed", &"hover_pressed"]:
+			slot.add_theme_stylebox_override(state, empty)
+		slot.add_theme_stylebox_override(&"focus", EquipmentSlot.outline(Paper.VERMILION))
+	else:
+		slot.disabled = true
+		slot.focus_mode = Control.FOCUS_NONE
+
+
+func _slot_item(slot: Button) -> ItemBase:
+	return slot.get_meta(&"item") as ItemBase if slot.has_meta(&"item") else null
+
+
+func _show_grid_tip(slot: Button) -> void:
+	TooltipManager.show_for_control(slot, _slot_item(slot))
+
+
+func _on_slot_focus_exited(slot: Button) -> void:
+	TooltipManager.hide_tip()
+	if not slot.has_meta(&"item"):
+		slot.disabled = true
+		slot.focus_mode = Control.FOCUS_NONE
+
+
+func _on_slot_pressed(slot: Button) -> void:
+	var item := _slot_item(slot)
+	if item == null or not _slot_focus_enabled:
+		return
+	slot.grab_focus()
 	SoundManager.play_sound(SoundManager.Sound.UI)
-	item_activated.emit(item)
+	item_activated.emit(item, int(slot.get_meta(&"bag_index")))
 
 
 ## 头像选择器方格样式（可选描边宽度，用来把"当前角色"框加粗）。
@@ -769,10 +892,15 @@ func _unhandled_input(event: InputEvent) -> void:
 		_open_picker()
 		get_viewport().set_input_as_handled()
 		return
-	if sort_button.has_focus() and not sort_button.disabled and Global.is_interact_event(event):
-		sort_requested.emit()
-		get_viewport().set_input_as_handled()
-		return
+	if Global.is_interact_event(event):
+		var focused := get_viewport().gui_get_focus_owner()
+		if focused == equipment_type_filter and not equipment_type_filter.disabled:
+			equipment_type_filter.show_popup()
+			get_viewport().set_input_as_handled()
+			return
+		if focused in [all_filter_button, sort_button] and Global.activate_focused(self):
+			get_viewport().set_input_as_handled()
+			return
 	Global.grid_nav(event, self)
 
 ## 团队里默认展示的人：队长（上阵第一位）由 WorldMap 决定，背包这里拿不到上阵名单，

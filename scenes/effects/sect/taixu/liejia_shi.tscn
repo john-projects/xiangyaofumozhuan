@@ -1,14 +1,21 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene format=3]
 
-[ext_resource type="Script" path="res://scenes/effects/skill_seq/skill_seq.gd" id="1"]
+[ext_resource type="Script" path="res://scenes/effects/skill_seq/skill_video_effect.gd" id="1"]
 [ext_resource type="Texture2D" path="res://assets/sprites/skills/sects/taixu/liejia_shi.png" id="2"]
 
 [node name="SectSkillFrames" type="Node2D"]
 script = ExtResource("1")
 sheet = ExtResource("2")
-frames = 30
+frames = 42
 cols = 8
-rows = 4
-fps = 15.0
-scale_mul = 0.96
+rows = 6
+fps = 22.0
+scale_mul = 1
 additive = false
+accent_origins = PackedVector2Array(0, 0)
+accent_color = Color(1, 0.85, 0.56, 1)
+accent_start = 0.48
+accent_spread = Vector2(55, 31)
+accent_drift = Vector2(17, 32)
+accent_sparks = 14
+face_strike = true

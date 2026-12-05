@@ -34,7 +34,7 @@ const CHOICE_ICON_SIZE := Vector2(42, 42)
 var _character: UnitStats
 var _page := Page.SECT
 var _sect_id := ""
-var _uses_gates := false
+var _uses_skills := false
 var _entries: Array = []
 var _related: Array = []
 var _levels: Array[Label] = []
@@ -96,8 +96,8 @@ func open_for(character: UnitStats, grab_focus := true) -> void:
 		_page = Page.SECT
 	_character = character
 	_sect_id = GameRoot.sect_of(character)
-	_uses_gates = Global.sect_uses_gates(_sect_id)
-	_entries = Global.sect_gates(_sect_id) if _uses_gates else Global.sect_passives(_sect_id) + Global.sect_actives(_sect_id)
+	_uses_skills = Global.sect_uses_skills(_sect_id)
+	_entries = Global.sect_skills(_sect_id) if _uses_skills else Global.sect_passives(_sect_id) + Global.sect_actives(_sect_id)
 	_status.text = ""
 	_selected = 0
 	_spell_index = -1
@@ -240,8 +240,8 @@ func _refresh_selection() -> void:
 		_levels[i].text = "%d/%d" % [_level(_entries[i]), Global.SECT_SKILL_MAX_LEVEL]
 
 	var entry: Dictionary = _entries[_selected] if not _entries.is_empty() else {}
-	_related = Global.sect_gate_spells(entry) if _uses_gates else []
-	if not _uses_gates and not entry.is_empty() and Global.sect_actives(_sect_id).has(entry):
+	_related = Global.sect_skill_spells(entry) if _uses_skills else []
+	if not _uses_skills and not entry.is_empty() and Global.sect_actives(_sect_id).has(entry):
 		_related = [entry]
 	_spell_index = clampi(_spell_index, -1, _related.size() - 1)
 	_build_spells()
@@ -310,7 +310,7 @@ func _render_description(entry: Dictionary) -> void:
 
 func _spell_resource(spell: Dictionary) -> SkillData:
 	var spell_id := String(spell["id"])
-	return Global.sect_spell_resource(_sect_id, spell_id) if _uses_gates else Global.sect_skill_resource(spell_id)
+	return Global.sect_spell_resource(_sect_id, spell_id) if _uses_skills else Global.sect_skill_resource(spell_id)
 
 
 func _target_progression(spell: Dictionary) -> String:

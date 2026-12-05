@@ -93,7 +93,7 @@ Main (Node)  [main.gd = GameRoot]
 | 种族系数 | `ATTR_TABLE`（种族 → 基础属性 → 派生属性系数） | 人族均衡、仙族防高法强、魔族血多物理强；`_make_player_team()` 用 `derived_stats()` 写进战斗副本 |
 | 种族 | `UnitStats.race`（`HUMAN/DEMON/IMMORTAL`，默认人族） | 陆孤鸣、燕如意 = 人族；行修、霓衣 = 仙族；厉狂澜、夜魑 = 魔族；敌人不读这个字段 |
 | 门派 | `Global.SECTS`（5 个）+ `Global.sect_by_character`（角色键 → 门派 id） | 默认无门派；种族限制见 [../world/README.md](../world/README.md) 的「门派（拜师）」；一个角色只能拜一个门派、不能改投 |
-| 门派技能 | `Global.SECT_SKILLS`（每门 2 被动 + 3 主动）+ `Global.sect_skill_levels_by_character`（角色键 → `{技能 id: 等级}`） | 拜入即学会全部 5 个技能（**各 1 级**）；**每个技能等级独立**，在属性面板「技能」页花**经验 + 金币**升（`upgrade_sect_skill()`），封顶 100，**不再随人物升级自动涨**；被动按各自等级加成，主动暂未接战斗。花费曲线见 world/README 的「技能升级」 |
+| 门派技能 | `Global.SECT_SKILLS`（每派 6 个技能 + 11 个法术）+ `Global.sect_skill_levels_by_character`（角色键 → `{技能 id: 等级}`） | 拜入即学会全部技能（**各 1 级**）；**每个技能等级独立**，在属性面板「技能」页花**经验 + 金币**升（`upgrade_sect_skill()`），封顶 100，**不再随人物升级自动涨**；被动按各自等级加成，主动暂未接战斗。花费曲线见 world/README 的「技能升级」 |
 | 初始金币 | `starting_coins = 500` | 新游戏时重置（等级/经验也重置回 1 级 0） |
 | 背包 | `BAG_SLOTS = 120`（8 列 × 15 行，一屏 8×8） | 商人买入的落点（**卖出也从这里扣**）；背包面板（`B` 键）是右下角窗口，画满 120 格、一屏 64 格，其余靠滚动；交易时背包贴最右、商人贴最左，背包可点着卖；⚠ 装备属性目前只展示、战斗不读，见 [../world/README.md](../world/README.md) |
 | 玩家站位记忆 | `_map_positions` | 打完战斗回地图时回到原位置（`WorldMap.spawn_override`） |

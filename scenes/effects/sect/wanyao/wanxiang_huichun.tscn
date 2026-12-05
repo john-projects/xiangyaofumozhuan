@@ -1,6 +1,6 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene format=3]
 
-[ext_resource type="Script" path="res://scenes/effects/skill_seq/skill_seq.gd" id="1"]
+[ext_resource type="Script" path="res://scenes/effects/skill_seq/skill_video_effect.gd" id="1"]
 [ext_resource type="Texture2D" path="res://assets/sprites/skills/sects/wanyao/wanxiang_huichun.png" id="2"]
 
 [node name="SectSkillFrames" type="Node2D"]
@@ -9,8 +9,16 @@ sheet = ExtResource("2")
 frames = 45
 cols = 8
 rows = 6
-fps = 15.0
-scale_mul = 0.9
+fps = 22.0
+scale_mul = 0.95
 additive = false
+ground_offset = 0.15
 autoplay = true
 fit_formation = true
+accent_origins = PackedVector2Array(-125, 47, -62, 56, 0, 62, 62, 56, 125, 47)
+accent_color = Color(0.7, 1, 0.71, 1)
+accent_start = 0.44
+accent_stagger = 0.028
+accent_spread = Vector2(24, 22)
+accent_drift = Vector2(0, -49)
+accent_sparks = 7
