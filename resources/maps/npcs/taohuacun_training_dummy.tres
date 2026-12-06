@@ -1,0 +1,67 @@
+[gd_resource type="Resource" script_class="MapNPC" format=3]
+
+[ext_resource type="Script" path="res://resources/maps/map_npc.gd" id="1_npc"]
+[ext_resource type="Script" path="res://resources/maps/trial_stage.gd" id="2_stage"]
+[ext_resource type="Script" path="res://resources/units/unit_stats.gd" id="3_stats"]
+[ext_resource type="Texture2D" path="res://assets/sprites/npc/training_dummy.png" id="4_art"]
+[ext_resource type="Resource" path="res://resources/units/training_dummy.tres" id="5_dummy"]
+
+[sub_resource type="Resource" id="Trial_10"]
+script = ExtResource("2_stage")
+level = 10
+enemies = Array[ExtResource("3_stats")]([ExtResource("5_dummy")])
+
+[sub_resource type="Resource" id="Trial_20"]
+script = ExtResource("2_stage")
+level = 20
+enemies = Array[ExtResource("3_stats")]([ExtResource("5_dummy")])
+
+[sub_resource type="Resource" id="Trial_30"]
+script = ExtResource("2_stage")
+level = 30
+enemies = Array[ExtResource("3_stats")]([ExtResource("5_dummy")])
+
+[sub_resource type="Resource" id="Trial_40"]
+script = ExtResource("2_stage")
+level = 40
+enemies = Array[ExtResource("3_stats")]([ExtResource("5_dummy")])
+
+[sub_resource type="Resource" id="Trial_50"]
+script = ExtResource("2_stage")
+level = 50
+enemies = Array[ExtResource("3_stats")]([ExtResource("5_dummy")])
+
+[sub_resource type="Resource" id="Trial_60"]
+script = ExtResource("2_stage")
+level = 60
+enemies = Array[ExtResource("3_stats")]([ExtResource("5_dummy")])
+
+[sub_resource type="Resource" id="Trial_70"]
+script = ExtResource("2_stage")
+level = 70
+enemies = Array[ExtResource("3_stats")]([ExtResource("5_dummy")])
+
+[sub_resource type="Resource" id="Trial_80"]
+script = ExtResource("2_stage")
+level = 80
+enemies = Array[ExtResource("3_stats")]([ExtResource("5_dummy")])
+
+[sub_resource type="Resource" id="Trial_90"]
+script = ExtResource("2_stage")
+level = 90
+enemies = Array[ExtResource("3_stats")]([ExtResource("5_dummy")])
+
+[sub_resource type="Resource" id="Trial_100"]
+script = ExtResource("2_stage")
+level = 100
+enemies = Array[ExtResource("3_stats")]([ExtResource("5_dummy")])
+
+[resource]
+script = ExtResource("1_npc")
+id = "taohuacun_training_dummy"
+display_name = "练习木桩"
+texture = ExtResource("4_art")
+position = Vector2(0.672, 0.631)
+dialogue = "选一档木桩开始练习，每场出场 5 个。气血归零的木桩下回合恢复满血。"
+action = 6
+trial_stages = Array[ExtResource("2_stage")]([SubResource("Trial_10"), SubResource("Trial_20"), SubResource("Trial_30"), SubResource("Trial_40"), SubResource("Trial_50"), SubResource("Trial_60"), SubResource("Trial_70"), SubResource("Trial_80"), SubResource("Trial_90"), SubResource("Trial_100")])

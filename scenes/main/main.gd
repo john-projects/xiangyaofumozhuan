@@ -166,17 +166,6 @@ const ATTR_TABLE := {
 		"agi": {"speed": 0.7, "dodge": 1.0},
 	},
 }
-## 表外补充：这几项在原表里没写，暂按"耐力/敏捷"继续供给，想删就把对应系数去掉。
-const EXTRA_TABLE := {
-	"block_value": {"end": 0.15},
-	"crit_resist": {"end": 0.1},
-	"crit_damage_resist": {"end": 0.15},
-	"crit_rate": {"agi": 0.12},
-	"seal_resist": {"agi": 0.08},
-	"healing": {"mag": 0.35},
-	"seal_hit": {"mag": 0.15},
-	"crit_damage_bonus": {"str": 0.3},
-}
 ## 开局队长；留空用 DEFAULT_LEADER。想临时试别的角色/敌人，填这里最省事。
 @export var default_leader: UnitStats
 
@@ -415,13 +404,8 @@ static func derived_stats(character: UnitStats) -> Dictionary:
 		var coef: Dictionary = table.get(ATTR_KEYS[i], {})
 		for key in coef:
 			out[key] = float(out.get(key, 0.0)) + float(coef[key]) * points[i]
-	# ② 表外补充项（暴击、治疗、格挡值等，原表未列）
-	for key in EXTRA_TABLE:
-		var by_attr: Dictionary = EXTRA_TABLE[key]
-		for attr in by_attr:
-			var idx := ATTR_KEYS.find(attr)
-			if idx >= 0:
-				out[key] = float(out.get(key, 0.0)) + float(by_attr[attr]) * points[idx]
+	# ② 基础属性到此为止：只产出 ATTR_TABLE 里列出的属性。
+	#    暴击、暴伤、治疗、封印、格挡等不再由属性点提供，只来自装备/技能/门派被动。
 	# ③ 装备加成：直接加到派生值上。武器攻击 1:1 同时加「伤害」和「法伤」（这个 1:1 只在这里做，
 	#    equipment_bonus() 只负责累加，换个地方再乘一次就会翻倍）。
 	var eq := equipment_bonus(character)
@@ -443,10 +427,24 @@ static func derived_stats(character: UnitStats) -> Dictionary:
 	out["crit_damage_resist"] = float(out["crit_damage_resist"]) + float(eq["crit_damage_resist"])
 	out["seal_hit"] = float(out["seal_hit"]) + float(eq["seal_hit"])
 	out["seal_resist"] = float(out["seal_resist"]) + float(eq["seal_resist"])
+	# 图片里的固定数值词条：和主属性一样，先加到派生值，再吃百分比。
+	out["hp"] = float(out["hp"]) + float(eq["affix_health"])
+	out["mana"] = float(out["mana"]) + float(eq["affix_mana"])
+	out["damage"] = float(out["damage"]) + float(eq["affix_attack"])
+	out["spell_damage"] = float(out["spell_damage"]) + float(eq["affix_spell_damage"])
+	out["defense"] = float(out["defense"]) + float(eq["affix_defense"])
+	out["spell_defense"] = float(out["spell_defense"]) + float(eq["affix_spell_defense"])
+	out["speed"] = float(out["speed"]) + float(eq["affix_speed"])
+	out["dodge"] = float(out["dodge"]) + float(eq["affix_dodge"])
+	out["block_value"] = float(out["block_value"]) + float(eq["affix_block"])
 	# ⑤ 百分比词条：对此刻的派生值做乘算（先加平坦再加百分比，口径固定）
 	out["hp"] = float(out["hp"]) * (1.0 + float(eq["health_pct"]) / 100.0)
+	out["mana"] = float(out["mana"]) * (1.0 + float(eq["mana_pct"]) / 100.0)
 	out["defense"] = float(out["defense"]) * (1.0 + float(eq["defense_pct"]) / 100.0)
+	out["spell_defense"] = float(out["spell_defense"]) * (1.0 + float(eq["spell_defense_pct"]) / 100.0)
 	out["speed"] = float(out["speed"]) * (1.0 + float(eq["speed_pct"]) / 100.0)
+	out["dodge"] = float(out["dodge"]) * (1.0 + float(eq["dodge_pct"]) / 100.0)
+	out["healing"] = float(out["healing"]) * (1.0 + float(eq["healing_pct"]) / 100.0)
 	out["damage"] = float(out["damage"]) * (1.0 + float(eq["physical_pct"]) / 100.0)
 	out["spell_damage"] = float(out["spell_damage"]) * (1.0 + float(eq["spell_pct"]) / 100.0)
 	# ⑥ 门派被动（御剑诀 +物攻、剑心通明 +暴击率 …）：按各自等级叠，和战斗完全同一份。
@@ -469,8 +467,12 @@ static func equipment_bonus(character: UnitStats) -> Dictionary:
 		"attr_con": 0.0, "attr_mag": 0.0, "attr_str": 0.0, "attr_end": 0.0, "attr_agi": 0.0,
 		"dodge": 0.0, "block_value": 0.0, "seal_hit": 0.0, "seal_resist": 0.0,
 		"crit_resist": 0.0, "crit_damage_bonus": 0.0, "crit_damage_resist": 0.0, "healing": 0.0,
-		"health_pct": 0.0, "defense_pct": 0.0, "speed_pct": 0.0,
-		"physical_pct": 0.0, "spell_pct": 0.0,
+		"health_pct": 0.0, "mana_pct": 0.0, "defense_pct": 0.0,
+		"spell_defense_pct": 0.0, "speed_pct": 0.0, "dodge_pct": 0.0,
+		"physical_pct": 0.0, "spell_pct": 0.0, "healing_pct": 0.0,
+		"affix_attack": 0.0, "affix_spell_damage": 0.0, "affix_speed": 0.0,
+		"affix_health": 0.0, "affix_mana": 0.0, "affix_defense": 0.0,
+		"affix_spell_defense": 0.0, "affix_dodge": 0.0, "affix_block": 0.0,
 	}
 	if character == null:
 		return out
@@ -658,7 +660,7 @@ func _begin_new_run() -> void:
 
 
 ## 调试专用：按 DEBUG_TEAM 铺好团队、上阵名单与门派。
-## 门派走 join_sect()（和正常拜师同一条路，种族限制照常校验、技能等级自动填 1 级），
+## 门派沿用正常拜师校验；Debug 构建在拜师成功后把已学师门技能设为满级。
 ## 失败只 push_warning 不中断 —— 调试时阵容照常能进游戏。
 ## 上阵人数按 MAX_DEPLOYED 截断；DEBUG_BENCHED 那个人只进 party 不进 deployed。
 func _apply_debug_loadout() -> void:
@@ -675,6 +677,10 @@ func _apply_debug_loadout() -> void:
 		var why := join_sect(stats, String(row[2]))
 		if not why.is_empty():
 			push_warning("调试阵容：%s 拜入 %s 失败 —— %s" % [row[0], row[2], why])
+		elif OS.is_debug_build():
+			var levels: Dictionary = Global.sect_skill_levels_by_character[character_key(stats)]
+			for skill_id in levels:
+				levels[skill_id] = Global.SECT_SKILL_MAX_LEVEL
 	# 队长 = 上阵第一个人（世界地图上的主控角色）
 	if not deployed.is_empty():
 		Global.main_player_selected = deployed[0]
@@ -749,6 +755,7 @@ func show_map(result_text := "", from_map_id := "", restore_position := false) -
 	world.deployed = deployed      # 上阵名单（引用语义；队伍管理面板要按它显示"上阵/下阵"）
 	world.setup(map, party, result_text, _map_names(), from_map_id)
 	world.battle_requested.connect(enter_battle)
+	world.trial_requested.connect(_enter_trial)
 	world.travel_requested.connect(travel_to)
 	world.back_to_title_requested.connect(show_title)
 	world.recruit_requested.connect(_on_recruit_requested)
@@ -821,7 +828,23 @@ func enter_battle(from_patrol := false) -> void:
 	if enemies.is_empty():
 		push_warning("GameRoot: 敌人池是空的 —— 给地图资源或 GameRoot.enemy_pool 填敌人")
 		return
-	_last_enemy_count = enemies.size()      # 结算时按"打了几个"给经验（见 exp_reward）
+	await _start_world_battle(enemies, from_patrol)
+
+
+func _enter_trial(stage: TrialStage) -> void:
+	if _swapping or in_battle or stage == null or deployed_count(deployed) == 0:
+		return
+	var enemies := stage.make_enemy_team(MAX_ENEMY_COUNT)
+	if enemies.is_empty():
+		return
+	if not stage.boss_sect.is_empty():
+		attach_enemy_sect_skills(enemies.back(), stage.boss_sect, stage.level)
+	await _start_world_battle(enemies, false, stage)
+
+
+## 野外遇敌与试炼共用场景切换、背景和回图位置。
+func _start_world_battle(enemies: Array[UnitStats], from_patrol: bool, trial: TrialStage = null) -> void:
+	_last_enemy_count = enemies.size()      # 野外结算按参战敌人数计算经验
 
 	# 战斗背景 = 当前地图的截图（隐藏 NPC/玩家/UI 后拍，Battle 里再压一层暗色蒙层）。
 	# 必须在 _swap 淡出之前拍：那时地图还是可见的、fade 还是透明的。
@@ -838,7 +861,7 @@ func enter_battle(from_patrol := false) -> void:
 	var battle := BATTLE_SCENE.instantiate() as Battle
 	battle.auto_start_demo = false          # ★ 必须在 add_child 之前
 	battle.awaiting_player_team = true
-	battle.battle_ended.connect(_on_battle_ended.bind(battle))
+	battle.battle_ended.connect(_on_battle_ended.bind(battle, trial))
 	battle.set_backdrop(backdrop)           # 也必须早于 add_child（_ready 里就要用）
 	await _swap(battle, world_root)
 	if not is_instance_valid(battle) or battle.is_queued_for_deletion():
@@ -846,8 +869,13 @@ func enter_battle(from_patrol := false) -> void:
 		in_battle = false
 		return
 	# 自动施法只看全局开关：巡逻中就带施法计划（from_patrol 也兼容）
-	battle.start_battle(_make_player_team(from_patrol or Global.patrol_on), enemies,
-		_roll_battle_equipment.bind(battle_map))
+	var equipment_roll := Callable()
+	if trial == null:
+		equipment_roll = _roll_battle_equipment.bind(battle_map)
+	var enemy_slot_order: Array[NodePath] = []
+	if trial != null and not trial.is_dummy_practice():
+		enemy_slot_order = TrialStage.ENEMY_SLOTS
+	battle.start_battle(_make_player_team(from_patrol or Global.patrol_on), enemies, equipment_roll, enemy_slot_order)
 
 
 ## 战斗背景截图的宽度上限（像素）。背景不需要高清：缩到这个宽度再由 TextureRect 拉伸，
@@ -874,8 +902,11 @@ func _capture_battle_backdrop() -> Texture2D:
 ## 战斗结束：胜利加银两、按上阵成员发经验；失败只写文案；随后回地图原地。
 ## 不直接清 Battle：show_map→_swap 先 fade_out，_clear_screens 发生在信号返回后，避免在自身回调里 free 自己。
 ## ⚠ Battle 侧对 battle_ended 只发一次，这里不会重复发奖。
-func _on_battle_ended(player_won: bool, battle: Battle) -> void:
-	if player_won:
+func _on_battle_ended(player_won: bool, battle: Battle, trial: TrialStage = null) -> void:
+	if trial != null:
+		var result := "练习结束" if trial.is_dummy_practice() else ("通过" if player_won else "结束")
+		_last_result = "%s%s" % [trial.option_text(), result]
+	elif player_won:
 		var reward := coin_reward_per_map * map_difficulty()
 		Global.coins += reward
 		# 经验：和银两同一条公式思路（难度越高越多），另加"按敌人数量"的份（见 exp_reward）
@@ -1259,18 +1290,29 @@ static func roll_equipment(item: ItemBase) -> ItemBase:
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
 
-	# ① 基础属性：当前值 ×0.5 ~ ×1.5
-	for key in ["attr_con", "attr_mag", "attr_str", "attr_end", "attr_agi"]:
-		var v := int(copy.get(key))
-		if v > 0:
-			var lo := maxi(1, int(round(v * 0.5)))
-			var hi := maxi(lo, int(round(v * 1.5)))
-			copy.set(key, rng.randi_range(lo, hi))
+	# ① 蓝品质双加：从五项基础属性里随机抽 2 项，100 级中值 50（40~60）
+	var attr_keys := ["attr_con", "attr_mag", "attr_str", "attr_end", "attr_agi"]
+	for key in attr_keys:
+		copy.set(key, 0)
+	if int(copy.item_tier) >= 1:
+		var dual_mid := 5.0 + float(copy.req_level) * 0.95
+		var picks2 := attr_keys.duplicate()
+		for i in range(picks2.size() - 1, 0, -1):
+			var j := rng.randi_range(0, i)
+			var tmp = picks2[i]
+			picks2[i] = picks2[j]
+			picks2[j] = tmp
+		for i in 2:
+			var value := int(round(dual_mid * rng.randf_range(0.8, 1.2)))
+			copy.set(picks2[i], maxi(1, value))
 
 	# ② 稀有词条：先数出这条装备该有几条（由品质决定），再清空、从池里重抽
 	var rare_fields := ["crit_chance", "crit_damage_bonus", "dodge", "block_value",
 			"crit_resist", "crit_damage_resist", "seal_hit", "seal_resist", "healing",
-			"health_pct", "defense_pct", "speed_pct", "physical_pct", "spell_pct"]
+			"healing_pct", "health_pct", "mana_pct", "defense_pct",
+			"spell_defense_pct", "speed_pct", "dodge_pct", "physical_pct", "spell_pct",
+			"affix_attack", "affix_spell_damage", "affix_speed", "affix_health",
+			"affix_mana", "affix_defense", "affix_spell_defense", "affix_dodge", "affix_block"]
 	# 稀有词条数：优秀 1 / 传说 2 / 史诗 3（普通、精良 0）。
 	var count := maxi(0, int(copy.item_tier) - 1)
 	for key in rare_fields:
@@ -1292,7 +1334,7 @@ static func roll_equipment(item: ItemBase) -> ItemBase:
 			for i in mini(count, picks.size()):
 				var key: String = picks[i]
 				if ItemEquipment.RARE_FLAT.has(key):
-					var mid := 2 + 2 * set_no
+					var mid := _flat_affix_mid(key, int(copy.req_level), set_no)
 					var lo2 := maxi(1, int(round(mid * 0.6)))
 					var hi2 := maxi(lo2, int(round(mid * 1.4)))
 					copy.set(key, rng.randi_range(lo2, hi2))
@@ -1302,6 +1344,22 @@ static func roll_equipment(item: ItemBase) -> ItemBase:
 
 	copy.rolled = true
 	return copy
+
+
+## 固定数值词条的中值：攻击类按等级线性放大；老的 block/dodge/healing 保持原曲线。
+static func _flat_affix_mid(key: String, req_level: int, set_no: int) -> float:
+	var lv := float(maxi(1, req_level))
+	match key:
+		"affix_attack": return lv * 1.6071
+		"affix_spell_damage": return lv * 1.7143
+		"affix_speed": return lv * 1.5
+		"affix_health": return lv * 10.7143
+		"affix_mana": return lv * 6.4286
+		"affix_defense": return lv * 3.2143
+		"affix_spell_defense": return lv * 2.1429
+		"affix_dodge": return lv * 2.1429
+		"affix_block": return lv * 0.3214
+		_: return 2.0 + 2.0 * float(set_no)
 
 
 

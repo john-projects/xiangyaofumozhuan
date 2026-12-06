@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="UnitStats" format=3]
+
+[ext_resource type="Script" path="res://resources/units/unit_stats.gd" id="1_stats"]
+[ext_resource type="Texture2D" path="res://assets/sprites/enemies/天渊噬光蚺_立绘.png" id="2_icon"]
+
+[resource]
+script = ExtResource("1_stats")
+name = "天渊噬光蚺"
+type = 1
+race = 1
+attr_con = 20
+attr_mag = 13
+attr_str = 20
+attr_end = 16
+attr_agi = 12
+icon = ExtResource("2_icon")

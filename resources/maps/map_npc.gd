@@ -37,6 +37,7 @@ enum Action {
 	RECRUIT_PARTY,
 	SELL_WEAPONS,
 	JOIN_SECT,
+	TRIAL,
 }
 
 ## 交互类型。AUTO 由 WorldMap.resolve_action() 解析成具体类型。
@@ -64,3 +65,7 @@ enum Action {
 ## JOIN_SECT 专用：这个掌门代表哪个门派（Global.SECTS 的键：taixu / piaomiao / zixiao / wanyao / xingluo）。
 ## 留空 = 没有门派可拜（面板会提示"没有这个门派"）。用字符串 id 而不是门派对象，是为了让地图只依赖一个稳定的键。
 @export var sect_id: String = ""
+
+
+## TRIAL 专用：从上到下显示的试炼与对应敌方阵容。
+@export var trial_stages: Array[TrialStage] = []

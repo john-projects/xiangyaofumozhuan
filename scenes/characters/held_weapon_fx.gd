@@ -530,18 +530,22 @@ static func _make_anim(parent: Node, sheet_path: String) -> AnimatedSprite2D:
 
 ## 手持图的握把点在贴图里的坐标（见 make_held_weapons.py）
 const HELD_GRIP := Vector2(120, 950)
+## 地图和战斗中，握点向角色中心收进的画面像素。
+const HAND_INSET_PIXELS := 30.0
 ## 枪尾在对齐后的动画格中的坐标。
 const SPEAR_ANIM_TAIL := Vector2(69.73, 374.78)
+## 扇尾比脚底抬高一小段，按角色立绘的可见高度计算。
+const FAN_LIFT_RATIO := 0.08
 
 ## 各类型的武器长度 = **角色身高的几倍**（不是绝对像素）。
 ## 立绘本体会被缩到 ~195px，用绝对像素会变成只有几十像素。
 const HELD_RATIO := {
 	1: 1.72,   # 剑（调大：之前和刀共用 1.55，显得小）
 	2: 1.38,   # 刀（调小：之前和剑共用 1.55，显得大）
-	3: 1.35,   # 扇
+	3: 0.90,   # 扇
 	4: 2.05 * 0.75,   # 枪
 	5: 1.55,   # 杖
-	6: 1.05,   # 爪（调小）
+	6: 0.70,   # 爪
 }
 
 ## 手持图路径：weapons_held/<weapon_type>/<套装>.png；没有就返回空
@@ -628,20 +632,24 @@ static func _align_weapon_bottom(body: Sprite2D, weapon_type: int) -> void:
 					weapon_bottom = maxf(weapon_bottom, point.y)
 	if not is_finite(weapon_bottom):
 		return
-	_align_tail_to_feet(pivot, portrait, weapon_bottom)
+	var lift_ratio := FAN_LIFT_RATIO if weapon_type == 3 else 0.0
+	_align_tail_to_feet(pivot, portrait, weapon_bottom, lift_ratio)
 
 
-static func _align_tail_to_feet(pivot: Node2D, portrait: Sprite2D, weapon_bottom: float) -> void:
+static func _align_tail_to_feet(pivot: Node2D, portrait: Sprite2D, weapon_bottom: float, lift_ratio := 0.0) -> void:
 	var portrait_image := portrait.texture.get_image()
 	if portrait_image == null:
 		return
 	if portrait_image.is_compressed():
 		portrait_image.decompress()
-	var feet := portrait.get_rect().position.y + portrait_image.get_used_rect().end.y
-	pivot.position.y += feet - weapon_bottom
+	var bounds := portrait_image.get_used_rect()
+	var feet := portrait.get_rect().position.y + bounds.end.y
+	var target_bottom := feet - bounds.size.y * lift_ratio
+	pivot.position.y += target_bottom - weapon_bottom
 
 ## Use the base anchor on every refresh to prevent cumulative shifting.
-static func weapon_hand_position(portrait: Sprite2D, base_position: Vector2) -> Vector2:
+static func weapon_hand_position(portrait: Sprite2D, base_position: Vector2,
+		inset_pixels := 0.0) -> Vector2:
 	if portrait == null or portrait.texture == null:
 		return base_position
 	var image := portrait.texture.get_image()
@@ -649,4 +657,9 @@ static func weapon_hand_position(portrait: Sprite2D, base_position: Vector2) -> 
 		return base_position
 	if image.is_compressed():
 		image.decompress()
-	return base_position + Vector2(float(image.get_used_rect().size.x) * 0.5, 0.0)
+	var position := base_position + Vector2(float(image.get_used_rect().size.x) * 0.5, 0.0)
+	if inset_pixels > 0.0:
+		var pixel_scale := portrait.get_global_transform_with_canvas().x.length()
+		if not is_zero_approx(pixel_scale):
+			position.x = move_toward(position.x, 0.0, inset_pixels / pixel_scale)
+	return position

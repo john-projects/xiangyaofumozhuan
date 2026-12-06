@@ -20,6 +20,9 @@ const Paper := preload("res://styles/paper_ui.gd")
 # ── 对外信号（本文件唯一的输出口，全部由 GameRoot 订阅）──
 ## 请求进入战斗，并标记本次是否由自动巡逻移动触发。
 signal battle_requested(from_patrol: bool)
+
+## 试炼 NPC 选择一档固定阵容后请求开战。
+signal trial_requested(stage: TrialStage)
 ## 暗雷遭遇：走**动**累计这么多秒后掷一次骰子（每次触发后重新掷一个 interval ± jitter 的值）。
 ## 调小 = 更频繁；现在是 2.2 秒。
 @export var encounter_interval := 2.2
@@ -1159,7 +1162,8 @@ func _attach_held_weapon(body: Sprite2D, stats: UnitStats) -> void:
 	var pivot := Node2D.new()
 	pivot.name = "WeaponPivot"
 	pivot.show_behind_parent = true
-	pivot.position = HeldWeaponFx.weapon_hand_position(body, weapon_hand_offset)
+	pivot.position = HeldWeaponFx.weapon_hand_position(
+			body, weapon_hand_offset, HeldWeaponFx.HAND_INSET_PIXELS)
 	pivot.rotation = deg_to_rad(_weapon_angle_for(item))
 	body.add_child(pivot)
 
@@ -1497,6 +1501,14 @@ func _unhandled_input(event: InputEvent) -> void:
 		_on_map_shortcut(shortcut)
 		get_viewport().set_input_as_handled()
 		return
+
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		var world_point: Vector2 = get_canvas_transform().affine_inverse() * event.position
+		var trial_npc := _trial_npc_at(world_point)
+		if trial_npc != null:
+			_open_panel(trial_npc)
+			get_viewport().set_input_as_handled()
+			return
 
 	if _nearest != null and _is_interact_event(event):
 		_open_panel(_nearest)
@@ -2031,9 +2043,9 @@ func notify_bag_changed(message := "") -> void:
 var _weapon_spr: Sprite2D = null
 var _weapon_pivot: Node2D = null
 ## 手持武器在立绘上的位置（立绘本地像素，原点 = 贴图中心）。
-## 立绘 403x670，右手心在贴图像素 (352, 330) → 相对中心 (150, -5)。
+## 减小横向偏移可让握把靠近角色身体。
 ## ⚠ 手持图已经把「握把」对齐到枢轴，所以这里只要填手心位置，不要再加偏移。
-@export var weapon_hand_offset := Vector2(150, -5)
+@export var weapon_hand_offset := Vector2(110, -5)
 ## 武器倾斜角度（度）。正数=向右倒，负数=向左倒。
 ## 武器绕**握把**旋转，所以负角度会把刀尖甩到角色左边，看起来像武器在左边。
 @export var weapon_angle_deg := -30.0
@@ -2071,7 +2083,8 @@ func _refresh_weapon_visuals() -> void:
 		_weapon_pivot.add_child(_weapon_spr)
 	# ⚠ 每次刷新都要重设：枢轴节点是复用的，只在创建时设的话改参数不生效
 	_weapon_pivot.show_behind_parent = true
-	_weapon_pivot.position = HeldWeaponFx.weapon_hand_position(player_sprite, weapon_hand_offset)
+	_weapon_pivot.position = HeldWeaponFx.weapon_hand_position(
+			player_sprite, weapon_hand_offset, HeldWeaponFx.HAND_INSET_PIXELS)
 	_weapon_pivot.rotation = deg_to_rad(_weapon_angle_for(item))
 
 	var tex2 := HeldWeaponFx.held_texture(item)
@@ -2181,6 +2194,8 @@ func _rebuild_panel_buttons() -> void:
 			_build_sect_buttons(_panel_npc.data)
 		MapNPC.Action.TELEPORT:
 			_build_teleport_buttons(_panel_npc.data)
+		MapNPC.Action.TRIAL:
+			_build_trial_buttons(_panel_npc.data)
 		_:
 			# SELL_WEAPONS 正常走不到这里（商人在 _open_panel() 就分流了）；
 			# 剩下的都是纯对话 NPC，不需要额外的操作说明。
@@ -2220,6 +2235,47 @@ static func resolve_action(data: MapNPC) -> MapNPC.Action:
 	if data.action != MapNPC.Action.AUTO:
 		return data.action
 	return MapNPC.Action.TELEPORT if not data.destinations.is_empty() else MapNPC.Action.TALK
+
+
+## 试炼 NPC 的点击区域跟随立绘位置与地图缩放。
+func _trial_npc_at(world_point: Vector2) -> WorldNPC:
+	for npc in _npcs:
+		if not is_instance_valid(npc) or not npc.is_visible_in_tree() or npc.data.action != MapNPC.Action.TRIAL:
+			continue
+		var sprite := npc.sprite
+		if sprite.visible and sprite.get_rect().has_point(sprite.to_local(world_point)):
+			return npc
+	return null
+
+
+func _build_trial_buttons(data: MapNPC) -> void:
+	var has_party := GameRoot.deployed_count(deployed) > 0
+	if not has_party:
+		_add_panel_note("请先在队伍中安排出战成员。")
+	var buttons: Container = panel_buttons
+	if data.trial_stages.any(func(stage: TrialStage): return stage != null and stage.is_dummy_practice()):
+		var grid := GridContainer.new()
+		grid.columns = 2
+		grid.add_theme_constant_override(&"h_separation", 8)
+		grid.add_theme_constant_override(&"v_separation", 6)
+		panel_buttons.add_child(grid)
+		buttons = grid
+	for stage in data.trial_stages:
+		if stage == null:
+			continue
+		var button := Button.new()
+		button.text = stage.option_text()
+		button.tooltip_text = stage.lineup_text()
+		button.disabled = not has_party or not stage.has_lineup()
+		button.pressed.connect(_on_trial_pressed.bind(stage))
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		buttons.add_child(button)
+
+
+func _on_trial_pressed(stage: TrialStage) -> void:
+	SoundManager.play_sound(SoundManager.Sound.UI)
+	_close_panel()
+	trial_requested.emit(stage)
 
 
 ## 铺传送按钮。

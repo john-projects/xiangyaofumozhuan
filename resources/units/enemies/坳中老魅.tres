@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="UnitStats" format=3]
+
+[ext_resource type="Script" path="res://resources/units/unit_stats.gd" id="1_stats"]
+[ext_resource type="Texture2D" path="res://assets/sprites/enemies/坳中老魅_立绘.png" id="2_icon"]
+
+[resource]
+script = ExtResource("1_stats")
+name = "坳中老魅"
+type = 1
+race = 1
+is_elite = true
+attr_con = 12
+attr_mag = 18
+attr_str = 8
+attr_end = 10
+attr_agi = 12
+icon = ExtResource("2_icon")

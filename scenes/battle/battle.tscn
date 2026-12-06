@@ -178,6 +178,16 @@ theme_override_font_sizes/font_size = 19
 text = "自动施法中"
 vertical_alignment = 1
 
+[node name="EndPractice" type="Button" parent="UI/TopStatus"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_horizontal = 4
+custom_minimum_size = Vector2(156, 40)
+theme_type_variation = &"PaperPatrol"
+theme_override_font_sizes/font_size = 18
+text = "结束练习"
+
 [node name="CastBar" type="HBoxContainer" parent="UI" unique_id=1142666690]
 anchors_preset = 7
 anchor_left = 0.5

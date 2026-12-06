@@ -1,4 +1,4 @@
-﻿# battle_unit.gd —— 单个战斗单位：战斗期可变状态 + 自身表现。
+# battle_unit.gd —— 单个战斗单位：战斗期可变状态 + 自身表现。
 # 状态：hp/mp/cooldowns/defending/alive 都在本脚本的普通变量里；UnitStats 是共享资源，只读不改。
 # 表现：攻击位移、施法起手、受击闪烁、选中/目标高亮、血条刷新。
 # 谁先出手、打谁、何时结束全由 Battle 驱动；本脚本没有 AI、不主动调用 Battle（单向依赖）。
@@ -479,6 +479,8 @@ func take_damage(amount: float, magic := false, source_name := "",
 	# ⑤ 防御姿态
 	if defending:
 		final = maxf(1.0, final * 0.5)
+	# 试炼按击中的有效伤害换算。护盾和气血与换算后的扣减量使用同一单位。
+	final *= stats.damage_taken_multiplier
 	# ⑥ 护盾：先吃伤害，再扣血。
 	var shield := status_value("shield")
 	if shield > 0.0:
@@ -529,7 +531,7 @@ func _apply_death_save(amount: float) -> float:
 ## 传 0 或负数直接返回 0（以前负数会被当成扣血且不触发 _die()，现在挡掉了）。
 func heal(amount: float, source_name := "", source_kind := "other", source_label := "",
 		from_other := true) -> float:
-	if not alive or amount <= 0.0 or hp >= max_hp:
+	if not alive or amount <= 0.0 or hp >= max_hp or (hp <= 0.0 and is_training_dummy()):
 		return 0.0
 	if from_other and has_status("no_heal"):
 		if status_skill_id("no_heal") == "tianmo_jiangshi":
@@ -546,6 +548,17 @@ func heal(amount: float, source_name := "", source_kind := "other", source_label
 	if healed_amount > 0.0:
 		healed.emit(self, healed_amount, source_name, source_kind, source_label)
 	return healed_amount
+
+
+func is_training_dummy() -> bool:
+	return not is_player and stats != null and stats.training_dummy
+
+
+## 新一轮开始时重置耗尽的木桩气血，不计为治疗。
+func restore_training_dummy() -> void:
+	if is_training_dummy() and hp <= 0.0:
+		hp = max_hp
+		_refresh_hp()
 
 
 ## 刷新血条并广播 hp_changed。update_bar 第二个参数是**原始数值**（血条内部 str()），不是比例。
@@ -568,6 +581,8 @@ func _refresh_mana() -> void:
 ## emit died 在最后发，接收方看到的是最终状态。
 ## 重要：**不 queue_free()**——Battle 的列表/顺序条/跨 await 引用还指着它，统一由 _clear_units() 释放。
 func _die() -> void:
+	if is_training_dummy():
+		return
 	alive = false
 	_sync_sect_statuses()
 	defending = false
@@ -1283,7 +1298,7 @@ func _procedural_swing(on_impact: Callable, duration: float, with_weapon: bool) 
 ## 同一批出场的怪如果节奏一致，会像广播体操一样整齐上下，很出戏。
 ## 只动 position.y —— scale 留给 play_cast()/attack_swing()，rotation 留给攻击倾斜。
 func _start_idle_motion() -> void:
-	if sprite == null:
+	if sprite == null or is_training_dummy():
 		return
 	if _idle_tween != null and _idle_tween.is_valid():
 		_idle_tween.kill()
@@ -1376,6 +1391,8 @@ func _show_cast_callout(spell_name: String) -> void:
 ## 参数 hold：后仰总共保持多久（秒）。多段技能传那一段动画的时长，普通攻击传一次挥击的时长。
 ## 只动 rotation + modulate —— 这两样空闲呼吸都不碰，所以不用停它。
 func play_hit(from := Vector2.INF, hold := 0.35) -> void:
+	if is_training_dummy():
+		return
 	var body := _visual_body()
 	if body == null:
 		return
@@ -1459,9 +1476,9 @@ var _weapon_action: WeaponAction = null
 var _weapon_action_type := 0
 var _weapon_action_facing := 1.0
 ## 手持武器在立绘上的位置（立绘本地像素，原点 = 贴图中心）。
-## 立绘 403x670，右手心在贴图像素 (352, 330) → 相对中心 (150, -5)。
+## 减小横向偏移可让握把靠近角色身体。
 ## ⚠ 手持图已经把「握把」对齐到枢轴，所以这里只要填手心位置，不要再加偏移。
-@export var weapon_hand_offset := Vector2(150, -5)
+@export var weapon_hand_offset := Vector2(110, -5)
 ## 武器倾斜角度（度）。正数=向右倒，负数=向左倒。
 ## 武器绕**握把**旋转，所以负角度会把刀尖甩到角色左边，看起来像武器在左边。
 @export var weapon_angle_deg := -30.0
@@ -1489,7 +1506,8 @@ func _refresh_weapon_visual() -> void:
 		_weapon_pivot.add_child(_weapon_spr)
 	# ⚠ 每次刷新都要重设：枢轴节点是复用的，只在创建时设的话改参数不生效
 	_weapon_pivot.show_behind_parent = false
-	_weapon_pivot.position = HeldWeaponFx.weapon_hand_position(sprite, weapon_hand_offset)
+	_weapon_pivot.position = HeldWeaponFx.weapon_hand_position(
+			sprite, weapon_hand_offset, HeldWeaponFx.HAND_INSET_PIXELS)
 	_weapon_pivot.rotation = deg_to_rad(_weapon_angle_for(item))
 
 	var tex := HeldWeaponFx.held_texture(item)

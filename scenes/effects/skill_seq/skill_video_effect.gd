@@ -11,6 +11,8 @@ extends SkillSeq
 @export var accent_sparks := 8
 ## 原视频从左往右出剑。近战和横斩按施法方向镜像。
 @export var face_strike := false
+## 阵型较紧或目标较少时，图集在战场上的最小高度（像素）。0 保持按阵型自适应。
+@export var formation_min_height := 0.0
 
 var _accents: Node2D
 
@@ -27,6 +29,14 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	super._process(delta)
 	_accents.queue_redraw()
+
+
+func fit_units(units: Array, anchor := Vector2.INF, pad := 120.0) -> void:
+	super.fit_units(units, anchor, pad)
+	if not fit_formation or formation_min_height <= 0.0 or sheet == null or units.is_empty():
+		return
+	var frame_height := float(sheet.get_height()) / float(rows) * scale_mul
+	scale = Vector2.ONE * maxf(scale.x, formation_min_height / frame_height)
 
 
 func set_impact_direction(dir: Vector2) -> void:

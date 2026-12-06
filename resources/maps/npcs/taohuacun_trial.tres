@@ -1,0 +1,211 @@
+[gd_resource type="Resource" script_class="MapNPC" format=3]
+
+[ext_resource type="Script" path="res://resources/maps/map_npc.gd" id="1_npc"]
+[ext_resource type="Script" path="res://resources/maps/trial_stage.gd" id="2_stage"]
+[ext_resource type="Script" path="res://resources/maps/trial_lineup.gd" id="3_lineup"]
+[ext_resource type="Texture2D" path="res://assets/sprites/npc/大师兄-太虚剑宗.png" id="4_art"]
+[ext_resource type="Resource" path="res://resources/units/enemies/蟹怪.tres" id="monster_1"]
+[ext_resource type="Resource" path="res://resources/units/enemies/虾精.tres" id="monster_2"]
+[ext_resource type="Resource" path="res://resources/units/enemies/八爪鱼.tres" id="monster_3"]
+[ext_resource type="Resource" path="res://resources/units/enemies/偷桃毛猴.tres" id="monster_4"]
+[ext_resource type="Resource" path="res://resources/units/enemies/草丛毒蜂.tres" id="monster_5"]
+[ext_resource type="Resource" path="res://resources/units/enemies/顽石精怪.tres" id="monster_6"]
+[ext_resource type="Resource" path="res://resources/units/enemies/灰尾田鼠.tres" id="monster_7"]
+[ext_resource type="Resource" path="res://resources/units/enemies/落霞雉.tres" id="monster_8"]
+[ext_resource type="Resource" path="res://resources/units/enemies/赤睛野彘.tres" id="monster_9"]
+[ext_resource type="Resource" path="res://resources/units/enemies/碎石傀儡.tres" id="monster_10"]
+[ext_resource type="Resource" path="res://resources/units/enemies/铁喙岩鸦.tres" id="monster_11"]
+[ext_resource type="Resource" path="res://resources/units/enemies/岗山石母.tres" id="monster_12"]
+[ext_resource type="Resource" path="res://resources/units/enemies/黑风豺.tres" id="monster_13"]
+[ext_resource type="Resource" path="res://resources/units/enemies/风眼枭.tres" id="monster_14"]
+[ext_resource type="Resource" path="res://resources/units/enemies/坳中老魅.tres" id="monster_15"]
+[ext_resource type="Resource" path="res://resources/units/enemies/寒潭水鬼.tres" id="monster_16"]
+[ext_resource type="Resource" path="res://resources/units/enemies/霜鳞鲵.tres" id="monster_17"]
+[ext_resource type="Resource" path="res://resources/units/enemies/潭底蛟奴.tres" id="monster_18"]
+[ext_resource type="Resource" path="res://resources/units/enemies/崖壁石蛛.tres" id="monster_19"]
+[ext_resource type="Resource" path="res://resources/units/enemies/断崖兀鹫.tres" id="monster_20"]
+[ext_resource type="Resource" path="res://resources/units/enemies/断魂刀客.tres" id="monster_21"]
+[ext_resource type="Resource" path="res://resources/units/enemies/苍云鹤.tres" id="monster_22"]
+[ext_resource type="Resource" path="res://resources/units/enemies/云中雷鸟.tres" id="monster_23"]
+[ext_resource type="Resource" path="res://resources/units/enemies/岭上云君.tres" id="monster_24"]
+[ext_resource type="Resource" path="res://resources/units/enemies/沼中腐尸.tres" id="monster_25"]
+[ext_resource type="Resource" path="res://resources/units/enemies/鬼火萤王.tres" id="monster_26"]
+[ext_resource type="Resource" path="res://resources/units/enemies/幽冥泽主.tres" id="monster_27"]
+[ext_resource type="Resource" path="res://resources/units/enemies/残骨兵俑.tres" id="monster_28"]
+[ext_resource type="Resource" path="res://resources/units/enemies/噬魂骨鸦.tres" id="monster_29"]
+[ext_resource type="Resource" path="res://resources/units/enemies/万骨将军.tres" id="monster_30"]
+[ext_resource type="Resource" path="res://resources/units/enemies/雷池雷猿.tres" id="monster_31"]
+[ext_resource type="Resource" path="res://resources/units/enemies/紫电雷灵.tres" id="monster_32"]
+[ext_resource type="Resource" path="res://resources/units/enemies/雷池天将.tres" id="monster_33"]
+[ext_resource type="Resource" path="res://resources/units/enemies/天渊噬光蚺.tres" id="monster_34"]
+[ext_resource type="Resource" path="res://resources/units/enemies/太虚虚影.tres" id="monster_35"]
+[ext_resource type="Resource" path="res://resources/units/enemies/渊口石像.tres" id="monster_36"]
+[ext_resource type="Resource" path="res://resources/units/enemies/影缚者.tres" id="monster_37"]
+[ext_resource type="Resource" path="res://resources/units/enemies/无光游魂.tres" id="monster_38"]
+[ext_resource type="Resource" path="res://resources/units/enemies/守渊者.tres" id="monster_39"]
+
+[sub_resource type="Resource" id="Lineup_1"]
+script = ExtResource("3_lineup")
+map_name = "桃花滩"
+front_enemy = ExtResource("monster_1")
+back_enemy = ExtResource("monster_2")
+elite_enemy = ExtResource("monster_3")
+
+[sub_resource type="Resource" id="Lineup_2"]
+script = ExtResource("3_lineup")
+map_name = "桃林"
+front_enemy = ExtResource("monster_4")
+back_enemy = ExtResource("monster_5")
+elite_enemy = ExtResource("monster_6")
+
+[sub_resource type="Resource" id="Lineup_3"]
+script = ExtResource("3_lineup")
+map_name = "落霞坡"
+front_enemy = ExtResource("monster_7")
+back_enemy = ExtResource("monster_8")
+elite_enemy = ExtResource("monster_9")
+
+[sub_resource type="Resource" id="Lineup_4"]
+script = ExtResource("3_lineup")
+map_name = "乱石岗"
+front_enemy = ExtResource("monster_10")
+back_enemy = ExtResource("monster_11")
+elite_enemy = ExtResource("monster_12")
+
+[sub_resource type="Resource" id="Lineup_5"]
+script = ExtResource("3_lineup")
+map_name = "黑风坳"
+front_enemy = ExtResource("monster_13")
+back_enemy = ExtResource("monster_14")
+elite_enemy = ExtResource("monster_15")
+
+[sub_resource type="Resource" id="Lineup_6"]
+script = ExtResource("3_lineup")
+map_name = "寒潭涧"
+front_enemy = ExtResource("monster_16")
+back_enemy = ExtResource("monster_17")
+elite_enemy = ExtResource("monster_18")
+
+[sub_resource type="Resource" id="Lineup_7"]
+script = ExtResource("3_lineup")
+map_name = "断魂崖"
+front_enemy = ExtResource("monster_19")
+back_enemy = ExtResource("monster_20")
+elite_enemy = ExtResource("monster_21")
+
+[sub_resource type="Resource" id="Lineup_8"]
+script = ExtResource("3_lineup")
+map_name = "苍云岭"
+front_enemy = ExtResource("monster_22")
+back_enemy = ExtResource("monster_23")
+elite_enemy = ExtResource("monster_24")
+
+[sub_resource type="Resource" id="Lineup_9"]
+script = ExtResource("3_lineup")
+map_name = "幽冥泽"
+front_enemy = ExtResource("monster_25")
+back_enemy = ExtResource("monster_26")
+elite_enemy = ExtResource("monster_27")
+
+[sub_resource type="Resource" id="Lineup_10"]
+script = ExtResource("3_lineup")
+map_name = "万骨墟"
+front_enemy = ExtResource("monster_28")
+back_enemy = ExtResource("monster_29")
+elite_enemy = ExtResource("monster_30")
+
+[sub_resource type="Resource" id="Lineup_11"]
+script = ExtResource("3_lineup")
+map_name = "九霄雷池"
+front_enemy = ExtResource("monster_31")
+back_enemy = ExtResource("monster_32")
+elite_enemy = ExtResource("monster_33")
+
+[sub_resource type="Resource" id="Lineup_12"]
+script = ExtResource("3_lineup")
+map_name = "太虚天渊"
+front_enemy = ExtResource("monster_34")
+back_enemy = ExtResource("monster_35")
+elite_enemy = ExtResource("monster_36")
+
+[sub_resource type="Resource" id="Lineup_13"]
+script = ExtResource("3_lineup")
+map_name = "无光渊底"
+front_enemy = ExtResource("monster_37")
+back_enemy = ExtResource("monster_38")
+elite_enemy = ExtResource("monster_39")
+
+[sub_resource type="Resource" id="Trial_0"]
+script = ExtResource("2_stage")
+level = 0
+lineups = Array[ExtResource("3_lineup")]([SubResource("Lineup_1")])
+strength_scale = 0.65
+
+[sub_resource type="Resource" id="Trial_10"]
+script = ExtResource("2_stage")
+level = 10
+lineups = Array[ExtResource("3_lineup")]([SubResource("Lineup_2")])
+
+[sub_resource type="Resource" id="Trial_20"]
+script = ExtResource("2_stage")
+level = 20
+lineups = Array[ExtResource("3_lineup")]([SubResource("Lineup_3"), SubResource("Lineup_4")])
+boss_sect = "taixu"
+
+[sub_resource type="Resource" id="Trial_30"]
+script = ExtResource("2_stage")
+level = 30
+lineups = Array[ExtResource("3_lineup")]([SubResource("Lineup_5")])
+boss_sect = "xingluo"
+
+[sub_resource type="Resource" id="Trial_40"]
+script = ExtResource("2_stage")
+level = 40
+lineups = Array[ExtResource("3_lineup")]([SubResource("Lineup_6"), SubResource("Lineup_7")])
+boss_sect = "taixu"
+
+[sub_resource type="Resource" id="Trial_50"]
+script = ExtResource("2_stage")
+level = 50
+lineups = Array[ExtResource("3_lineup")]([SubResource("Lineup_8")])
+boss_sect = "zixiao"
+
+[sub_resource type="Resource" id="Trial_60"]
+script = ExtResource("2_stage")
+level = 60
+lineups = Array[ExtResource("3_lineup")]([SubResource("Lineup_9")])
+boss_sect = "wanyao"
+
+[sub_resource type="Resource" id="Trial_70"]
+script = ExtResource("2_stage")
+level = 70
+lineups = Array[ExtResource("3_lineup")]([SubResource("Lineup_10")])
+boss_sect = "taixu"
+
+[sub_resource type="Resource" id="Trial_80"]
+script = ExtResource("2_stage")
+level = 80
+lineups = Array[ExtResource("3_lineup")]([SubResource("Lineup_11")])
+boss_sect = "zixiao"
+
+[sub_resource type="Resource" id="Trial_90"]
+script = ExtResource("2_stage")
+level = 90
+lineups = Array[ExtResource("3_lineup")]([SubResource("Lineup_12")])
+boss_sect = "piaomiao"
+
+[sub_resource type="Resource" id="Trial_100"]
+script = ExtResource("2_stage")
+level = 100
+lineups = Array[ExtResource("3_lineup")]([SubResource("Lineup_13")])
+boss_sect = "xingluo"
+
+[resource]
+script = ExtResource("1_npc")
+id = "taohuacun_trial"
+display_name = "试炼教头"
+texture = ExtResource("4_art")
+position = Vector2(0.724, 0.614)
+dialogue = "各地的精英会带队出战。选一档试试身手。"
+action = 6
+trial_stages = Array[ExtResource("2_stage")]([SubResource("Trial_0"), SubResource("Trial_10"), SubResource("Trial_20"), SubResource("Trial_30"), SubResource("Trial_40"), SubResource("Trial_50"), SubResource("Trial_60"), SubResource("Trial_70"), SubResource("Trial_80"), SubResource("Trial_90"), SubResource("Trial_100")])

@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="UnitStats" format=3]
+
+[ext_resource type="Script" path="res://resources/units/unit_stats.gd" id="1_stats"]
+[ext_resource type="Texture2D" path="res://assets/sprites/npc/training_dummy.png" id="2_art"]
+
+[resource]
+script = ExtResource("1_stats")
+name = "练习木桩"
+type = 1
+training_dummy = true
+drop_chance = 0.0
+icon = ExtResource("2_art")
+damage = 0.0
+mana = 0.0

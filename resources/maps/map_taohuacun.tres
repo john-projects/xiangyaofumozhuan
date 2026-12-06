@@ -20,6 +20,9 @@
 [ext_resource type="Texture2D" path="res://assets/sprites/npc/商人-防具商.png" id="n_fangju"]
 [ext_resource type="Script" path="res://resources/maps/map_prop.gd" id="map_prop"]
 
+[ext_resource type="Resource" path="res://resources/maps/npcs/taohuacun_trial.tres" id="n_trial"]
+[ext_resource type="Resource" path="res://resources/maps/npcs/taohuacun_training_dummy.tres" id="n_dummy"]
+
 [sub_resource type="Resource" id="Resource_chuanfu"]
 script = ExtResource("3_npc")
 id = "chuanfu"
@@ -168,7 +171,7 @@ props = Array[ExtResource("map_prop")]([SubResource("Resource_foreground_sample"
 map_scale = 1.0
 unit_height = 160.0
 spawn_point = Vector2(0.419, 0.489)
-npcs = Array[ExtResource("3_npc")]([SubResource("Resource_chuanfu"), SubResource("Resource_shuoshu"), SubResource("Resource_taixu"), SubResource("Resource_piaomiao"), SubResource("Resource_zixiao"), SubResource("Resource_wanyao"), SubResource("Resource_xingluo"), SubResource("Resource_shangren_weapon"), SubResource("Resource_shangren_armor"), SubResource("Resource_shangren_jewel")])
+npcs = Array[ExtResource("3_npc")]([SubResource("Resource_chuanfu"), SubResource("Resource_shuoshu"), SubResource("Resource_taixu"), SubResource("Resource_piaomiao"), SubResource("Resource_zixiao"), SubResource("Resource_wanyao"), SubResource("Resource_xingluo"), SubResource("Resource_shangren_weapon"), SubResource("Resource_shangren_armor"), SubResource("Resource_shangren_jewel"), ExtResource("n_trial"), ExtResource("n_dummy")])
 next_id = ""
 exit_center = Vector2(0.62, 0.5)
 portals = Array[ExtResource("p_portal")]([SubResource("Resource_portal_taohuatan"), SubResource("Resource_portal_taolin")])

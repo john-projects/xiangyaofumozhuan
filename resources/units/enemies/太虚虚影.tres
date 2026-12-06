@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="UnitStats" format=3]
+
+[ext_resource type="Script" path="res://resources/units/unit_stats.gd" id="1_stats"]
+[ext_resource type="Texture2D" path="res://assets/sprites/enemies/太虚虚影_立绘.png" id="2_icon"]
+
+[resource]
+script = ExtResource("1_stats")
+name = "太虚虚影"
+type = 1
+race = 1
+attr_con = 13
+attr_mag = 19
+attr_str = 11
+attr_end = 12
+attr_agi = 18
+icon = ExtResource("2_icon")

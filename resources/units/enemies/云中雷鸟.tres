@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="UnitStats" format=3]
+
+[ext_resource type="Script" path="res://resources/units/unit_stats.gd" id="1_stats"]
+[ext_resource type="Texture2D" path="res://assets/sprites/enemies/云中雷鸟_立绘.png" id="2_icon"]
+
+[resource]
+script = ExtResource("1_stats")
+name = "云中雷鸟"
+type = 1
+race = 2
+attr_con = 13
+attr_mag = 18
+attr_str = 12
+attr_end = 11
+attr_agi = 16
+icon = ExtResource("2_icon")

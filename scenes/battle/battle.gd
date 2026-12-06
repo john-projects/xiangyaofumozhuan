@@ -121,6 +121,7 @@ enum State { IDLE, INTRO, TURN_START, COMMAND, TARGET_SELECT, EXECUTE, TURN_END,
 @onready var turn_order: TurnOrder = $UI/TurnOrder
 @onready var round_number: Label = %RoundNumber
 @onready var _auto_banner: PanelContainer = %AutoBanner
+@onready var _end_practice: Button = %EndPractice
 ## 指令菜单；_ready() 里连它的两个信号，绝不反向让它引用 Battle。
 @onready var command_menu: CommandMenu = $UI/CommandMenu
 ## 信息栏（伤害播报、状态提示），空字符串表示不显示。
@@ -199,6 +200,7 @@ var _pending_skill: SkillData = null      # 已经选了技能、正在等玩家
 ## 注意 start_battle() 内有 await，_ready() 不会等战斗跑完就返回；本类父级是 Node2D，无需 super._ready()。
 ## 地图切入战斗时，在淡入期间先按巡逻开关显示自动施法提示。
 var awaiting_player_team := false
+var _practice_exit_requested := false
 ## 左下角常驻消息栏（运行时创建）。
 var _msg_log: MsgLog = null
 ## 上一帧 info_label 的内容（轮询变化用）。
@@ -212,6 +214,7 @@ func _ready() -> void:
 	# 菜单只负责显示 + 发信号，具体做什么由 Battle 决定。
 	command_menu.command_selected.connect(_on_command_selected)
 	command_menu.skill_selected.connect(_on_skill_selected)
+	_end_practice.pressed.connect(_request_end_practice)
 
 	_refresh_auto_banner()
 	_ensure_msg_log()
@@ -242,7 +245,7 @@ func _load_demo(paths: Array) -> Array[UnitStats]:
 ## 副作用很重：queue_free 旧单位、关菜单、清顺序条、重建 _players/_enemies、改写 state/round_count。
 ## 任一方为空：push_warning 后回到 IDLE 直接 return，**不发** battle_ended（外部接不到失败通知）。
 func start_battle(players: Array[UnitStats], enemies: Array[UnitStats],
-		roll_equipment := Callable()) -> void:
+		roll_equipment := Callable(), enemy_slot_order: Array[NodePath] = []) -> void:
 	# 先清干净上一场的残留（重开战斗、编辑器里连点两次都会走到这里）。
 	_clear_units()
 	_roll_equipment = roll_equipment
@@ -254,7 +257,11 @@ func start_battle(players: Array[UnitStats], enemies: Array[UnitStats],
 
 	# 参数名与成员变量靠下划线区分（players/enemies vs _players/_enemies），别弄混。
 	_players = _spawn_team(players, player_slots, true)
-	_enemies = _spawn_team(enemies, enemy_slots, false)
+	_enemies = _spawn_team(enemies, enemy_slots, false, enemy_slot_order)
+	_end_practice.visible = not _enemies.is_empty() and _enemies.all(
+			func(unit: BattleUnit) -> bool: return unit.is_training_dummy())
+	_practice_exit_requested = false
+	_end_practice.disabled = false
 	awaiting_player_team = false
 	_refresh_auto_banner()
 
@@ -282,13 +289,16 @@ func start_battle(players: Array[UnitStats], enemies: Array[UnitStats],
 ## 按站位把一队 UnitStats 实例化成 BattleUnit。
 ## 返回：成功生成的单位数组（顺序对应 stats_list 前 N 个）；站位不够时多出来的人不生成并 push_warning。
 ## 坑：必须 add_child() 之后才能 setup()——setup() 会摸 sprite/血条/名字这些 @onready，没进树时是 null。
-func _spawn_team(stats_list: Array[UnitStats], slots_root: Node2D, is_player: bool) -> Array[BattleUnit]:
+func _spawn_team(stats_list: Array[UnitStats], slots_root: Node2D, is_player: bool,
+		slot_order: Array[NodePath] = []) -> Array[BattleUnit]:
 	var result: Array[BattleUnit] = []
 	var slots := slots_root.get_children()
-	# 敌方坑位随机：同一个敌人不必每场都站同一个 Marker2D。
-	# 我方保持固定顺序（操作时站位稳定，点选习惯不变）。
-	if not is_player:
-		slots = slots.duplicate()
+	if not slot_order.is_empty():
+		# 固定阵容按具名站位排，场景树的节点顺序可以独立调整。
+		slots.clear()
+		for path in slot_order:
+			slots.append(slots_root.get_node(path))
+	elif not is_player:
 		slots.shuffle()
 	# 人数与站位数取小，避免越界访问 slots[i]。
 	var count: int = mini(stats_list.size(), slots.size())
@@ -367,6 +377,7 @@ func _next_round() -> void:
 	# 基础速度在开战时掷定，每轮叠加当前速度状态。
 	var speeds: Dictionary = {}
 	for unit in turn_queue:
+		unit.restore_training_dummy()
 		unit.tick_cooldowns()
 		speeds[unit] = unit.round_speed + unit.status_value("speed")
 	# 比较函数只读缓存的 round_speed：若在里面调 turn_speed()，每次比较都取新随机数，
@@ -440,6 +451,9 @@ func _begin_turn() -> void:
 	# 自己的回合开始：取消上次的防御姿态、结算状态（持续回血 / 持续伤害 / 状态回合递减）。
 	# 返回值 true = 被封印：跳过一次行动（直接把游标推到下一个人）。
 	var sealed := actor.begin_turn()
+	if actor.is_training_dummy():
+		_finish_turn()
+		return
 	# 状态结算万一把人弄死（dot 已经挪到回合结束结算，这里只是兜底）：跳过这次行动，先判胜负。
 	if not actor.alive:
 		_refresh_turn_order(actor)
@@ -466,6 +480,8 @@ func _begin_turn() -> void:
 	info_label.text = ""
 	_refresh_auto_banner()
 	await get_tree().create_timer(0.15).timeout
+	if _check_battle_end():
+		return
 
 	if actor.is_player:
 		var planned_action := _scheduled_action(actor)
@@ -554,6 +570,9 @@ func _scheduled_targets(unit: BattleUnit, skill: SkillData) -> Array[BattleUnit]
 ## 副作用：state=TURN_END；actor、_pending_skill 清空（这就是"await 后 actor 已换人"的根源）。
 ## 坑：turn_index 只在这里推进，任何分支漏调都会导致战斗卡死。
 func _finish_turn() -> void:
+	if _practice_exit_requested:
+		_check_battle_end()
+		return
 	state = State.TURN_END
 	# 回合**结束**结算持续伤害（dot）：每回合结束时掉气血上限的 x%（skill.dot_percent）。
 	# 可能把人打死 —— _die() 会 emit died（顺序条随之刷新），接着 _begin_turn() 开头会先判胜负。
@@ -1861,11 +1880,22 @@ func _spawn_ghost_flame(at: Vector2) -> Node2D:
 
 # ── 胜负 / 飘字 / 工具 ──
 
+func _request_end_practice() -> void:
+	if state == State.EXECUTE or state == State.TURN_START:
+		_practice_exit_requested = true
+		_end_practice.disabled = true
+		return
+	_finish_battle(false, "", false)
+
+
 ## 胜负判定。流程里被反复调用，必须幂等：返回 true = 战斗已结束（调用方立刻 return，不再推进）。
 ## 口径：**只看我方是否还有人活着**——我方死光算失败，敌方死光算胜利，同时死光算失败。
 ## 幂等靠第一句 state==FINISHED，保证 battle_ended 只发一次（重复发会让外部重复结算经验/掉落）。
 func _check_battle_end() -> bool:
 	if state == State.FINISHED:
+		return true
+	if _practice_exit_requested:
+		_finish_battle(false, "", false)
 		return true
 	# _alive 顺带做 is_instance_valid 过滤，能处理"节点已被外部释放"。
 	var players_alive := not _alive(_players).is_empty()
@@ -1885,6 +1915,7 @@ func _finish_battle(player_won: bool, reason: String, wait_for_feedback := true)
 	if state == State.FINISHED:
 		return
 	state = State.FINISHED
+	_end_practice.hide()
 	actor = null
 	_pending_skill = null
 	command_menu.close()

@@ -20,30 +20,52 @@ const AFFIX_COLOR := "#cd81c8"
 ## 各部位的固定主属性字段（预览时只有这些是确定的，其余都算随机词条）。
 const SLOT_MAINS := {
 	1: ["defense", "mana"],                    # 头盔
-	5: ["defense"],                            # 衣服
-	3: ["defense", "health"],                  # 腰带
-	6: ["defense"],                            # 鞋子
-	7: ["attack", "defense"],                  # 戒指
+	5: ["defense", "health"],                  # 衣服
+	3: ["health", "defense"],                  # 腰带
+	6: ["speed", "defense"],                   # 鞋子
+	7: ["attack", "spell_damage"],             # 戒指
 	4: ["attack", "spell_damage"],             # 项链
-	8: ["spell_damage", "spell_defense"],      # 耳饰
+	8: ["attack", "spell_damage"],             # 耳饰
 	2: ["attack", "spell_damage"],             # 武器
 }
 
 ## 各部位的稀有词条池（购买时从这里随机抽）。
+## 攻击位（武器 / 项链 / 戒指 / 耳饰）只出攻击类；防御位（头盔 / 衣服 / 腰带 / 鞋子）只出防御类。
 const RARE_POOL := {
-	1: ["crit_resist", "seal_resist", "defense_pct"],                     # 头盔
-	5: ["health_pct", "defense_pct", "block_value", "crit_damage_resist"],  # 衣服
-	3: ["health_pct", "dodge", "crit_resist"],                            # 腰带
-	6: ["speed_pct", "dodge", "crit_resist"],                             # 鞋子
-	7: ["physical_pct", "spell_pct", "seal_hit"],                         # 戒指
-	4: ["crit_chance", "crit_damage_bonus", "healing"],                   # 项链
-	8: ["crit_chance", "healing", "spell_pct"],                           # 耳饰
-	2: ["physical_pct", "spell_pct", "seal_hit", "crit_chance", "healing"],  # 武器
+	1: ["affix_health", "affix_mana", "affix_defense", "affix_spell_defense",
+			"affix_dodge", "health_pct", "mana_pct", "defense_pct",
+			"spell_defense_pct", "dodge_pct", "crit_resist",
+			"crit_damage_resist", "seal_resist", "block_value"],             # 头盔
+	5: ["affix_health", "affix_defense", "affix_spell_defense", "affix_dodge",
+			"health_pct", "mana_pct", "defense_pct", "spell_defense_pct",
+			"dodge_pct", "block_value", "crit_damage_resist",
+			"crit_resist", "seal_resist"],                                    # 衣服
+	3: ["affix_health", "affix_mana", "affix_defense", "affix_spell_defense",
+			"affix_dodge", "health_pct", "mana_pct", "defense_pct",
+			"spell_defense_pct", "dodge_pct", "block_value",
+			"crit_resist"],                                                   # 腰带
+	6: ["affix_defense", "affix_speed", "affix_dodge", "speed_pct",
+			"dodge", "dodge_pct", "defense_pct", "crit_resist"],              # 鞋子
+	7: ["affix_attack", "affix_spell_damage", "affix_speed", "physical_pct",
+			"spell_pct", "speed_pct", "crit_chance", "crit_damage_bonus",
+			"seal_hit", "healing", "healing_pct"],                           # 戒指
+	4: ["affix_attack", "affix_spell_damage", "affix_speed", "physical_pct",
+			"spell_pct", "speed_pct", "crit_chance", "crit_damage_bonus",
+			"seal_hit", "healing", "healing_pct"],                           # 项链
+	8: ["affix_attack", "affix_spell_damage", "affix_speed", "physical_pct",
+			"spell_pct", "speed_pct", "crit_chance", "crit_damage_bonus",
+			"seal_hit", "healing", "healing_pct"],                           # 耳饰
+	2: ["affix_attack", "affix_spell_damage", "affix_speed", "physical_pct",
+			"spell_pct", "speed_pct", "crit_chance", "crit_damage_bonus",
+			"seal_hit", "healing", "healing_pct"],                           # 武器
 }
 ## 只收「纯稀有词条」：不含 attack/spell_damage/mana/spell_defense/speed，
 ## 那几个是别部位的固定主属性，混进词条池会和主属性重复计算。
-## 平坦类词条（其余按百分比处理）。
-const RARE_FLAT := ["block_value", "dodge", "healing"]
+## 平坦类词条（其余按百分比处理）；带 affix_ 前缀的是图片里的“固定数值”词条。
+const RARE_FLAT := ["block_value", "dodge", "healing",
+		"affix_attack", "affix_spell_damage", "affix_speed",
+		"affix_health", "affix_mana", "affix_defense",
+		"affix_spell_defense", "affix_dodge", "affix_block"]
 
 
 
@@ -112,6 +134,34 @@ static func weapon_type_name(value: int) -> String:
 @export var crit_damage_resist := 0.0
 ## 治疗量。
 @export var healing := 0.0
+## 治疗量百分比。
+@export var healing_pct := 0.0
+## 魔法上限百分比。
+@export var mana_pct := 0.0
+## 法防百分比。
+@export var spell_defense_pct := 0.0
+## 躲避百分比。
+@export var dodge_pct := 0.0
+
+# ── 图片里的“固定数值”词条（affix_ 前缀，和主属性分开，避免 roll 时清掉主属性）──
+## 伤害增加固定数值（只加物理伤害）。
+@export var affix_attack := 0
+## 法伤增加固定数值。
+@export var affix_spell_damage := 0
+## 速度增加固定数值。
+@export var affix_speed := 0
+## 气血增加固定数值。
+@export var affix_health := 0
+## 魔法增加固定数值。
+@export var affix_mana := 0
+## 防御增加固定数值。
+@export var affix_defense := 0
+## 法防增加固定数值。
+@export var affix_spell_defense := 0
+## 躲避增加固定数值。
+@export var affix_dodge := 0
+## 格挡值增加固定数值。
+@export var affix_block := 0
 
 # ── 百分比词条（对派生值做乘算，百分数语义）──
 ## 气血上限百分比。
@@ -182,6 +232,15 @@ func _rolled_stat_lines() -> Array[String]:
 
 	# ③ 紫/红/橙 稀有词条
 	for entry in [
+		[affix_attack, "伤害", ""],
+		[affix_spell_damage, "法伤", ""],
+		[affix_speed, "速度", ""],
+		[affix_health, "气血", ""],
+		[affix_mana, "魔法", ""],
+		[affix_defense, "防御", ""],
+		[affix_spell_defense, "法防", ""],
+		[affix_dodge, "躲避", ""],
+		[affix_block, "格挡值", ""],
 		[crit_chance, "暴击率", "%"],
 		[crit_damage_bonus, "暴击伤害", "%"],
 		[dodge, "躲避", ""],
@@ -191,9 +250,13 @@ func _rolled_stat_lines() -> Array[String]:
 		[seal_hit, "封印命中", "%"],
 		[seal_resist, "抵抗封印", "%"],
 		[healing, "治疗量", ""],
+		[healing_pct, "治疗量", "%"],
 		[health_pct, "气血", "%"],
+		[mana_pct, "魔法", "%"],
 		[defense_pct, "防御", "%"],
+		[spell_defense_pct, "法防", "%"],
 		[speed_pct, "速度", "%"],
+		[dodge_pct, "躲避", "%"],
 		[physical_pct, "物伤", "%"],
 		[spell_pct, "法伤", "%"],
 	]:
@@ -215,18 +278,12 @@ func _preview_stat_lines() -> Array[String]:
 		if v != 0:
 			lines.append("[color=%s]%s +%d[/color]" % [MAIN_STAT_COLOR, _stat_name(key), v])
 
-	# ② 基础属性：随机，±50%（条数固定）
-	var attr_count := 0
-	var attr_max := 0
-	for v in [attr_con, attr_mag, attr_str, attr_end, attr_agi]:
-		if int(v) != 0:
-			attr_count += 1
-			attr_max = maxi(attr_max, int(v))
-	if attr_count > 0:
-		var lo := maxi(1, int(round(attr_max * 0.5)))
-		var hi := maxi(lo, int(round(attr_max * 1.5)))
-		for i in attr_count:
-			lines.append("[color=%s]随机基础属性（%d~%d）[/color]" % [BASE_STAT_COLOR, lo, hi])
+	# ② 蓝品质双加：随机 2 项，数值按装备等级线性（100 级中值 50）
+	if int(item_tier) >= 1:
+		var mid := 5.0 + float(req_level) * 0.95
+		var lo := maxi(1, int(round(mid * 0.8)))
+		var hi := maxi(lo, int(round(mid * 1.2)))
+		lines.append("[color=%s]随机双加属性 ×2（%d~%d）[/color]" % [BASE_STAT_COLOR, lo, hi])
 
 	# ③ 稀有词条：条数由品质决定（紫 1 / 红 2 / 橙 3），种类与数值都随机
 	var rare_count := maxi(0, int(item_tier) - 1)

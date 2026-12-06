@@ -30,6 +30,8 @@ enum Race {
 @export var name: String
 ## 单位类型（PLAYER / ENEMY）。默认是枚举第 0 项 PLAYER —— ⚠ 新建敌人 .tres 忘了改，它会以"我方"身份进战斗。
 @export var type: UnitType
+## 练习木桩留在战场，跳过行动，气血耗尽后于下一回合恢复。
+@export var training_dummy := false
 ## 旧「精英」标记：现在由稀有度系统在生成头领时置 true，方便 UI/旧逻辑识别；
 ## 敌人池的分池不再看它，改看 is_rare。
 @export var is_elite := false
@@ -69,6 +71,8 @@ enum Race {
 ## 战斗副本的武器外观快照，由 GameRoot 从原角色装备栏写入。
 ## duplicate() 后 resource_path 为空，不能拿副本重新查原角色的装备。
 var weapon_visual: ItemEquipment = null
+## 战斗副本结算常规受伤时使用的倍率。试炼怪在生成时设置。
+var damage_taken_multiplier := 1.0
 ## 最大生命值（单位：血点；默认 1.0 = 最小值兜底，防止忘了填导致瞬间暴毙或除零）。
 ## ⚠ 它是**模板值**：运行时真正在跑的是 HealthComponent.max_health（setup() 时从这里拷过去）。
 @export var health:= 1.0

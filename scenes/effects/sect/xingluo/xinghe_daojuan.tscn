@@ -15,6 +15,7 @@ additive = false
 ground_offset = 0.08
 autoplay = true
 fit_formation = true
+formation_min_height = 940.0
 accent_origins = PackedVector2Array(-124, 52, 0, 57, 118, 44)
 accent_color = Color(1, 0.77, 0.52, 1)
 accent_start = 0.48
